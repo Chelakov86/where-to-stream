@@ -86,6 +86,7 @@ export interface DiscoverMoviesParams {
   language?: string;
   withGenres?: string;
   withWatchProviders?: string;
+  withWatchMonetizationTypes?: string;
   watchRegion?: string;
   sortBy?: string;
   voteAverageGte?: number;
@@ -103,6 +104,7 @@ export interface DiscoverTvParams {
   language?: string;
   withGenres?: string;
   withWatchProviders?: string;
+  withWatchMonetizationTypes?: string;
   watchRegion?: string;
   sortBy?: string;
   voteAverageGte?: number;
@@ -377,6 +379,7 @@ export async function discoverMovies(params: DiscoverMoviesParams): Promise<Tmdb
     with_original_language: params.language,
     with_genres: params.withGenres,
     with_watch_providers: params.withWatchProviders,
+    with_watch_monetization_types: params.withWatchMonetizationTypes,
     watch_region: params.watchRegion,
     sort_by: params.sortBy,
     'vote_average.gte': params.voteAverageGte,
@@ -418,6 +421,7 @@ export async function discoverTv(params: DiscoverTvParams): Promise<TmdbDiscover
     with_original_language: params.language,
     with_genres: params.withGenres,
     with_watch_providers: params.withWatchProviders,
+    with_watch_monetization_types: params.withWatchMonetizationTypes,
     watch_region: params.watchRegion,
     sort_by: params.sortBy,
     'vote_average.gte': params.voteAverageGte,

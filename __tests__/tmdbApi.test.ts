@@ -6,6 +6,8 @@
 import {
   searchMovies,
   searchTv,
+  discoverMovies,
+  discoverTv,
   getMovieDetails,
   getTvDetails,
   getMovieWatchProviders,
@@ -16,6 +18,7 @@ import {
 } from '@/app/tmdbApi';
 import { tmdbGet } from '@/app/tmdbClient';
 import {
+  TmdbDiscoverResponse,
   TmdbSearchResponse,
   TmdbMovieDetails,
   TmdbTvDetails,
@@ -469,6 +472,148 @@ describe('tmdbApi', () => {
     });
   });
 
+  describe('discoverMovies', () => {
+    const mockResponse: TmdbDiscoverResponse = {
+      page: 1,
+      results: [],
+      total_pages: 1,
+      total_results: 0,
+    };
+
+    it('forwards watch_region and with_watch_monetization_types to /discover/movie', async () => {
+      mockTmdbGet.mockResolvedValueOnce(mockResponse);
+
+      const result = await discoverMovies({
+        page: 1,
+        watchRegion: 'DE',
+        withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        sortBy: 'popularity.desc',
+        voteCountGte: 50,
+      });
+
+      expect(mockTmdbGet).toHaveBeenCalledWith('/discover/movie', {
+        page: 1,
+        year: undefined,
+        with_original_language: undefined,
+        with_genres: undefined,
+        with_watch_providers: undefined,
+        with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
+        watch_region: 'DE',
+        sort_by: 'popularity.desc',
+        'vote_average.gte': undefined,
+        'vote_count.gte': 50,
+        'primary_release_date.gte': undefined,
+        'primary_release_date.lte': undefined,
+        include_adult: 'false',
+      });
+      expect(result).toEqual(mockResponse);
+    });
+
+    it('forwards provider-scoped options without setting with_watch_monetization_types', async () => {
+      mockTmdbGet.mockResolvedValueOnce(mockResponse);
+
+      await discoverMovies({
+        page: 2,
+        watchRegion: 'US',
+        withWatchProviders: '8|337',
+        withGenres: '28',
+        language: 'en',
+        sortBy: 'vote_average.desc',
+        voteAverageGte: 7,
+        voteCountGte: 50,
+        releaseDateGte: '2020-01-01',
+        releaseDateLte: '2024-12-31',
+      });
+
+      expect(mockTmdbGet).toHaveBeenCalledWith('/discover/movie', {
+        page: 2,
+        year: undefined,
+        with_original_language: 'en',
+        with_genres: '28',
+        with_watch_providers: '8|337',
+        with_watch_monetization_types: undefined,
+        watch_region: 'US',
+        sort_by: 'vote_average.desc',
+        'vote_average.gte': 7,
+        'vote_count.gte': 50,
+        'primary_release_date.gte': '2020-01-01',
+        'primary_release_date.lte': '2024-12-31',
+        include_adult: 'false',
+      });
+    });
+  });
+
+  describe('discoverTv', () => {
+    const mockResponse: TmdbDiscoverResponse = {
+      page: 1,
+      results: [],
+      total_pages: 1,
+      total_results: 0,
+    };
+
+    it('forwards watch_region and with_watch_monetization_types to /discover/tv', async () => {
+      mockTmdbGet.mockResolvedValueOnce(mockResponse);
+
+      const result = await discoverTv({
+        page: 1,
+        watchRegion: 'DE',
+        withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        sortBy: 'popularity.desc',
+        voteCountGte: 50,
+      });
+
+      expect(mockTmdbGet).toHaveBeenCalledWith('/discover/tv', {
+        page: 1,
+        first_air_date_year: undefined,
+        with_original_language: undefined,
+        with_genres: undefined,
+        with_watch_providers: undefined,
+        with_watch_monetization_types: 'flatrate|free|ads|rent|buy',
+        watch_region: 'DE',
+        sort_by: 'popularity.desc',
+        'vote_average.gte': undefined,
+        'vote_count.gte': 50,
+        'first_air_date.gte': undefined,
+        'first_air_date.lte': undefined,
+        include_adult: 'false',
+      });
+      expect(result).toEqual(mockResponse);
+    });
+
+    it('forwards provider-scoped options without setting with_watch_monetization_types', async () => {
+      mockTmdbGet.mockResolvedValueOnce(mockResponse);
+
+      await discoverTv({
+        page: 2,
+        watchRegion: 'GB',
+        withWatchProviders: '8|337',
+        withGenres: '18|10765',
+        language: 'en',
+        sortBy: 'vote_average.desc',
+        voteAverageGte: 7,
+        voteCountGte: 50,
+        firstAirDateGte: '2010-01-01',
+        firstAirDateLte: '2020-12-31',
+      });
+
+      expect(mockTmdbGet).toHaveBeenCalledWith('/discover/tv', {
+        page: 2,
+        first_air_date_year: undefined,
+        with_original_language: 'en',
+        with_genres: '18|10765',
+        with_watch_providers: '8|337',
+        with_watch_monetization_types: undefined,
+        watch_region: 'GB',
+        sort_by: 'vote_average.desc',
+        'vote_average.gte': 7,
+        'vote_count.gte': 50,
+        'first_air_date.gte': '2010-01-01',
+        'first_air_date.lte': '2020-12-31',
+        include_adult: 'false',
+      });
+    });
+  });
+
   describe('caching', () => {
     beforeEach(() => {
       // Reset mocks before each test in this block
@@ -673,6 +818,86 @@ describe('tmdbApi', () => {
         mockGetCache.mockReturnValue(mockResponse);
         await getTvWatchProviders(1396);
         expect(mockTmdbGet).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('discoverMovies', () => {
+      it('includes watchRegion and withWatchMonetizationTypes in the cache key', async () => {
+        const mockResponse: TmdbDiscoverResponse = {
+          page: 1,
+          results: [],
+          total_pages: 1,
+          total_results: 0,
+        };
+        const regionalParams = {
+          watchRegion: 'DE',
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        };
+        const unscopedParams = { watchRegion: 'DE' };
+        const expectedRegionalKey = `discover:movie:${JSON.stringify({
+          watchRegion: 'DE',
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        })}`;
+        const expectedUnscopedKey = `discover:movie:${JSON.stringify({ watchRegion: 'DE' })}`;
+
+        mockTmdbGet.mockResolvedValue(mockResponse);
+        mockGetCache.mockReturnValue(undefined);
+
+        await discoverMovies(regionalParams);
+        expect(mockSetCache).toHaveBeenCalledWith(expectedRegionalKey, mockResponse, 43200);
+
+        mockGetCache.mockImplementation((key) =>
+          key === expectedRegionalKey ? mockResponse : undefined
+        );
+        await discoverMovies(regionalParams);
+        expect(mockTmdbGet).toHaveBeenCalledTimes(1);
+
+        await discoverMovies(unscopedParams);
+        expect(mockTmdbGet).toHaveBeenCalledTimes(2);
+        expect(mockSetCache).toHaveBeenCalledWith(expectedUnscopedKey, mockResponse, 43200);
+      });
+    });
+
+    describe('discoverTv', () => {
+      it('includes watchRegion and withWatchMonetizationTypes in the cache key', async () => {
+        const mockResponse: TmdbDiscoverResponse = {
+          page: 1,
+          results: [],
+          total_pages: 1,
+          total_results: 0,
+        };
+        const regionalParams = {
+          watchRegion: 'US',
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        };
+        const providerParams = {
+          watchRegion: 'US',
+          withWatchProviders: '8',
+        };
+        const expectedRegionalKey = `discover:tv:${JSON.stringify({
+          watchRegion: 'US',
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        })}`;
+        const expectedProviderKey = `discover:tv:${JSON.stringify({
+          watchRegion: 'US',
+          withWatchProviders: '8',
+        })}`;
+
+        mockTmdbGet.mockResolvedValue(mockResponse);
+        mockGetCache.mockReturnValue(undefined);
+
+        await discoverTv(regionalParams);
+        expect(mockSetCache).toHaveBeenCalledWith(expectedRegionalKey, mockResponse, 43200);
+
+        mockGetCache.mockImplementation((key) =>
+          key === expectedRegionalKey ? mockResponse : undefined
+        );
+        await discoverTv(regionalParams);
+        expect(mockTmdbGet).toHaveBeenCalledTimes(1);
+
+        await discoverTv(providerParams);
+        expect(mockTmdbGet).toHaveBeenCalledTimes(2);
+        expect(mockSetCache).toHaveBeenCalledWith(expectedProviderKey, mockResponse, 43200);
       });
     });
   });
