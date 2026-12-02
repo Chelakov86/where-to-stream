@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import { Input } from '@/app/components/ui/input';
@@ -41,6 +41,7 @@ const SORT_LABELS: Record<SortOption, string> = {
 };
 
 const RATINGS = [0, 5, 6, 7, 8];
+const POPOVER_EDGE_GAP = 8;
 const LANGUAGES = [
   'en',
   'de',
@@ -180,12 +181,25 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
   onChange,
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const activeCount = activeFilterCount(state);
   const browsing = !state.query;
   const sortOptions = (Object.keys(SORT_LABELS) as SortOption[]).filter(
     (option) => !(browsing && option === 'relevance')
   );
   const sortedGenres = [...genres].sort((a, b) => a.name.localeCompare(b.name));
+
+  useLayoutEffect(() => {
+    if (!filtersOpen) return;
+    const header = document.getElementById('app-header');
+    if (!header) return;
+
+    const measure = () => setHeaderHeight(header.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header, { box: 'border-box' });
+    return () => observer.disconnect();
+  }, [filtersOpen]);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -209,7 +223,16 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 space-y-4">
+        <PopoverContent
+          align="start"
+          collisionPadding={{
+            top: headerHeight + POPOVER_EDGE_GAP,
+            right: POPOVER_EDGE_GAP,
+            bottom: POPOVER_EDGE_GAP,
+            left: POPOVER_EDGE_GAP,
+          }}
+          className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[var(--radix-popover-content-available-width)] space-y-4 overflow-y-auto overscroll-y-contain"
+        >
           <fieldset>
             <legend className={labelClass}>Genres</legend>
             {genresLoading ? (

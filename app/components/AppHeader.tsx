@@ -33,7 +33,10 @@ const AppHeader: React.FC = () => {
   const onSavedPage = pathname === '/saved';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl">
+    <header
+      id="app-header"
+      className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur-xl"
+    >
       <PageContainer className="flex h-16 items-center gap-2">
         <Link
           href="/"
