@@ -103,12 +103,19 @@ describe('GET /api/search', () => {
         expect.objectContaining({
           page: 1,
           watchRegion: 'DE',
+          withWatchProviders: undefined,
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
           sortBy: 'popularity.desc',
           voteCountGte: 50,
         })
       );
       expect(mockedTmdbApi.discoverTv).toHaveBeenCalledWith(
-        expect.objectContaining({ watchRegion: 'DE', sortBy: 'popularity.desc' })
+        expect.objectContaining({
+          watchRegion: 'DE',
+          withWatchProviders: undefined,
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+          sortBy: 'popularity.desc',
+        })
       );
       expect(data.results.map((r: { title: string }) => r.title)).toEqual([
         'Popular Show',
@@ -127,14 +134,25 @@ describe('GET /api/search', () => {
       expect(data.totalPages).toBe(7);
     });
 
-    it('defaults to the US when no watch region is given', async () => {
+    it('defaults to the US with regional monetization types when no watch region is given', async () => {
       await GET(createRequest({}));
       expect(mockedTmdbApi.discoverMovies).toHaveBeenCalledWith(
-        expect.objectContaining({ watchRegion: 'US' })
+        expect.objectContaining({
+          watchRegion: 'US',
+          withWatchProviders: undefined,
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        })
+      );
+      expect(mockedTmdbApi.discoverTv).toHaveBeenCalledWith(
+        expect.objectContaining({
+          watchRegion: 'US',
+          withWatchProviders: undefined,
+          withWatchMonetizationTypes: 'flatrate|free|ads|rent|buy',
+        })
       );
     });
 
-    it('passes providers, genres, language, rating and year range to discover', async () => {
+    it('passes providers, genres, language, rating and year range to discover without overriding monetization types', async () => {
       await GET(
         createRequest({
           type: 'tv',
@@ -155,6 +173,7 @@ describe('GET /api/search', () => {
         page: 2,
         watchRegion: 'GB',
         withWatchProviders: '8|337',
+        withWatchMonetizationTypes: undefined,
         withGenres: '18|10765',
         language: 'en',
         sortBy: 'vote_average.desc',
@@ -163,6 +182,31 @@ describe('GET /api/search', () => {
         firstAirDateGte: '2010-01-01',
         firstAirDateLte: '2020-12-31',
       });
+    });
+
+    it('preserves provider-scoped browse for both movies and TV without monetization type filter', async () => {
+      await GET(
+        createRequest({
+          type: 'all',
+          watchRegion: 'DE',
+          providerIds: '8,9',
+        })
+      );
+
+      expect(mockedTmdbApi.discoverMovies).toHaveBeenCalledWith(
+        expect.objectContaining({
+          watchRegion: 'DE',
+          withWatchProviders: '8|9',
+          withWatchMonetizationTypes: undefined,
+        })
+      );
+      expect(mockedTmdbApi.discoverTv).toHaveBeenCalledWith(
+        expect.objectContaining({
+          watchRegion: 'DE',
+          withWatchProviders: '8|9',
+          withWatchMonetizationTypes: undefined,
+        })
+      );
     });
 
     it('limits newest-first browsing to titles released by today', async () => {

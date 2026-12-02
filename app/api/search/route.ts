@@ -62,6 +62,12 @@ import { getCache, setCache } from '@/app/cache';
 /** Minimum vote count for browsed titles, so obscure entries don't dominate rating sorts. */
 const BROWSE_MIN_VOTES = 50;
 
+/**
+ * Monetization types paired with `watch_region` when browsing without specific providers.
+ * TMDB ignores `watch_region` unless paired with providers or monetization types.
+ */
+const BROWSE_WATCH_MONETIZATION_TYPES = 'flatrate|free|ads|rent|buy';
+
 /** TMDB caps paging at 500 pages. */
 const MAX_PAGES = 500;
 
@@ -199,6 +205,9 @@ const typesFor = (params: SearchRequest): ('movie' | 'tv')[] =>
 async function browse(params: SearchRequest): Promise<SearchResponse> {
   const watchRegion = params.watchRegion || DEFAULT_COUNTRY;
   const withWatchProviders = params.providerIds?.length ? params.providerIds.join('|') : undefined;
+  const withWatchMonetizationTypes = withWatchProviders
+    ? undefined
+    : BROWSE_WATCH_MONETIZATION_TYPES;
   // Genre IDs differ between movies and TV, so match any selected genre
   const withGenres = params.genreIds?.length ? params.genreIds.join('|') : undefined;
   const today = new Date().toISOString().slice(0, 10);
@@ -216,6 +225,7 @@ async function browse(params: SearchRequest): Promise<SearchResponse> {
         page: params.page,
         watchRegion,
         withWatchProviders,
+        withWatchMonetizationTypes,
         withGenres,
         language: params.language,
         sortBy: discoverSortBy(params.sort, type),
