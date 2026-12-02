@@ -130,6 +130,14 @@ describe('GET /api/providers', () => {
         { id: 350, priority: 4 },
       ],
     ],
+    [
+      'constructor',
+      [
+        { id: 350, priority: 4 },
+        { id: 337, priority: 5 },
+        { id: 8, priority: 20 },
+      ],
+    ],
   ])(
     'uses %s priorities, falling back for missing ranks and keeping the lowest per ID',
     async (region, expected) => {

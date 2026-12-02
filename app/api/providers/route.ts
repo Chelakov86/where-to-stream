@@ -13,14 +13,15 @@ import { withRouteGuard } from '@/app/api/routeGuard';
 import { getClientIdentifier } from '@/app/utils/rateLimiter';
 import { RATE_LIMIT_CONFIG } from '@/app/config';
 
-const toWatchProvider = (provider: TmdbWatchProviderInfo, watchRegion?: string): WatchProvider => ({
-  id: provider.provider_id,
-  name: provider.provider_name,
-  logoUrl: buildTmdbImageUrl(provider.logo_path, 'w92'),
-  priority:
-    (watchRegion ? provider.display_priorities?.[watchRegion] : undefined) ??
-    provider.display_priority,
-});
+const toWatchProvider = (provider: TmdbWatchProviderInfo, watchRegion?: string): WatchProvider => {
+  const regionalPriority = watchRegion ? provider.display_priorities?.[watchRegion] : undefined;
+  return {
+    id: provider.provider_id,
+    name: provider.provider_name,
+    logoUrl: buildTmdbImageUrl(provider.logo_path, 'w92'),
+    priority: typeof regionalPriority === 'number' ? regionalPriority : provider.display_priority,
+  };
+};
 
 /**
  * GET /api/providers
