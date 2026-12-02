@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/test-fixtures';
-import { mockTitleDetails } from '../helpers/api-mock';
+import { mockTitleDetails, setupDefaultMocks } from '../helpers/api-mock';
 import { sampleTitleDetails, WATCH_LINK } from '../helpers/test-data';
 
 const viewports = [
@@ -7,6 +7,86 @@ const viewports = [
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'desktop', width: 1920, height: 1080 },
 ];
+
+test.describe('Compact header with selected services', () => {
+  test.use({ hasTouch: true });
+
+  const routes = [
+    { path: '/', heading: 'Where can I stream it in United States?' },
+    { path: '/title/movie/550', heading: 'Fight Club' },
+    { path: '/title/movie/550/countries', heading: 'Fight Club: availability by country' },
+    { path: '/saved', heading: 'Saved titles' },
+  ];
+
+  for (const width of [360, 375]) {
+    for (const count of [2, 12]) {
+      for (const { path, heading } of routes) {
+        test(`${path} fits at ${width}px with ${count} services`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 667 });
+          await page.addInitScript(
+            (ids) => {
+              localStorage.setItem('wts.country', JSON.stringify('US'));
+              localStorage.setItem('wts.services', JSON.stringify(ids));
+            },
+            Array.from({ length: count }, (_, index) => index + 1)
+          );
+          await setupDefaultMocks(page);
+          await page.goto(path);
+          await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+
+          const header = page.getByRole('banner');
+          const saved = header.getByRole('link', { name: 'Saved titles' });
+          const services = header.getByRole('button', { name: `My services (${count} selected)` });
+          const country = header.getByRole('combobox', {
+            name: 'Country: United States. Change country',
+          });
+          await expect(header.getByRole('link', { name: /^Where\s*To\s*Stream$/ })).toBeVisible();
+          await expect(services.getByText(String(count), { exact: true })).toBeVisible();
+
+          const dimensions = await page.evaluate(() => ({
+            viewport: window.innerWidth,
+            document: document.documentElement.scrollWidth,
+          }));
+          // Mobile Chromium can expand innerWidth to accommodate overflowing content.
+          expect(dimensions.document).toBeLessThanOrEqual(width);
+          expect(dimensions.viewport).toBe(width);
+          expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+
+          let previousRight = 0;
+          for (const [action, minWidth] of [
+            [saved, 40],
+            [services, 78],
+            [country, 50],
+          ] as const) {
+            await expect(action).toBeVisible();
+            const bounds = (await action.boundingBox())!;
+            expect(bounds.width).toBeGreaterThanOrEqual(minWidth);
+            expect(bounds.height).toBeGreaterThanOrEqual(40);
+            expect(bounds.x).toBeGreaterThanOrEqual(previousRight);
+            previousRight = bounds.x + bounds.width;
+            expect(previousRight).toBeLessThanOrEqual(width);
+          }
+
+          await services.tap();
+          const dialog = page.getByRole('dialog', { name: 'Your streaming services' });
+          await expect(dialog).toBeVisible();
+          await dialog.getByRole('button', { name: 'Close', exact: true }).tap();
+          await expect(dialog).toBeHidden();
+
+          await country.tap();
+          await expect(country).toHaveAttribute('aria-expanded', 'true');
+          await expect(page.getByPlaceholder('Search countries…')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(country).toHaveAttribute('aria-expanded', 'false');
+
+          await saved.tap();
+          await expect(page).toHaveURL(/\/saved\?country=US$/);
+        });
+      }
+    }
+  }
+});
 
 test.describe('Responsive Design', () => {
   test('opens country watch options and retains comparison context', async ({

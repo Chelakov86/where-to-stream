@@ -45,27 +45,29 @@ const AppHeader: React.FC = () => {
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Clapperboard className="size-5" aria-hidden="true" />
           </span>
-          <span>
+          <span className="sr-only min-[440px]:not-sr-only">
             Where<span className="text-primary">To</span>Stream
           </span>
         </Link>
 
-        <Button
-          variant="outline"
-          size="icon"
-          asChild
-          className={cn(onSavedPage && 'border-primary/40 text-primary')}
-        >
-          <Link
-            href={`/saved?country=${country}`}
-            aria-label="Saved titles"
-            aria-current={onSavedPage ? 'page' : undefined}
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="outline"
+            size="icon"
+            asChild
+            className={cn(onSavedPage && 'border-primary/40 text-primary')}
           >
-            <Bookmark aria-hidden="true" />
-          </Link>
-        </Button>
-        <ServicesDialog country={country} onCountryChange={changeCountry} />
-        <CountryPicker country={country} onChange={changeCountry} />
+            <Link
+              href={`/saved?country=${country}`}
+              aria-label="Saved titles"
+              aria-current={onSavedPage ? 'page' : undefined}
+            >
+              <Bookmark aria-hidden="true" />
+            </Link>
+          </Button>
+          <ServicesDialog country={country} onCountryChange={changeCountry} />
+          <CountryPicker country={country} onChange={changeCountry} />
+        </div>
       </PageContainer>
     </header>
   );
