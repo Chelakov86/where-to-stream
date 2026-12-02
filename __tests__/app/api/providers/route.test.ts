@@ -113,6 +113,83 @@ describe('GET /api/providers', () => {
     expect(data.providers[2].id).toBe(337); // Disney with priority 10
   });
 
+  it.each([
+    [
+      'US',
+      [
+        { id: 8, priority: 0 },
+        { id: 350, priority: 4 },
+        { id: 337, priority: 5 },
+      ],
+    ],
+    [
+      'DE',
+      [
+        { id: 337, priority: 1 },
+        { id: 8, priority: 2 },
+        { id: 350, priority: 4 },
+      ],
+    ],
+  ])(
+    'uses %s priorities, falling back for missing ranks and keeping the lowest per ID',
+    async (region, expected) => {
+      jest.mocked(tmdbApi.getMovieWatchProvidersList).mockResolvedValue({
+        results: [
+          {
+            ...mockMovieProviders.results[0],
+            display_priority: 30,
+            display_priorities: { US: 10, DE: 2 },
+          },
+          {
+            ...mockMovieProviders.results[2],
+            display_priority: 5,
+            display_priorities: { DE: 1 },
+          },
+        ],
+      });
+      jest.mocked(tmdbApi.getTvWatchProvidersList).mockResolvedValue({
+        results: [
+          {
+            ...mockTvProviders.results[0],
+            display_priority: 20,
+            display_priorities: { US: 0, DE: 10 },
+          },
+          mockTvProviders.results[1],
+        ],
+      });
+
+      const response = await GET(
+        new Request(`http://localhost/api/providers?watchRegion=${region}`)
+      );
+      const { providers } = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(tmdbApi.getMovieWatchProvidersList).toHaveBeenCalledWith(region);
+      expect(tmdbApi.getTvWatchProvidersList).toHaveBeenCalledWith(region);
+      expect(
+        providers.map(({ id, priority }: { id: number; priority: number }) => ({ id, priority }))
+      ).toEqual(expected);
+    }
+  );
+
+  it('breaks priority ties by name and then by ID', async () => {
+    const [netflix, prime] = mockMovieProviders.results;
+    jest.mocked(tmdbApi.getMovieWatchProvidersList).mockResolvedValue({
+      results: [
+        { ...netflix, provider_id: 100 },
+        netflix,
+        { ...prime, display_priorities: { US: 1 } },
+      ],
+    });
+    jest.mocked(tmdbApi.getTvWatchProvidersList).mockResolvedValue({ results: [] });
+
+    const response = await GET(new Request('http://localhost/api/providers?watchRegion=US'));
+    const { providers } = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(providers.map(({ id }: { id: number }) => id)).toEqual([9, 8, 100]);
+  });
+
   it('handles TMDB API errors gracefully', async () => {
     const tmdbError = new TmdbError(500, 'TMDB service unavailable');
     (tmdbApi.getMovieWatchProvidersList as jest.Mock).mockRejectedValue(tmdbError);
