@@ -1,6 +1,7 @@
 import { test, expect } from '../fixtures/test-fixtures';
 import { mockTitleDetails, setupDefaultMocks } from '../helpers/api-mock';
 import { sampleTitleDetails, WATCH_LINK } from '../helpers/test-data';
+import { HomePage } from '../pages/HomePage';
 
 const viewports = [
   { name: 'mobile', width: 375, height: 667 },
@@ -35,14 +36,15 @@ test.describe('Compact header with selected services', () => {
           await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
           await page.evaluate(() => document.fonts.ready);
 
-          const header = page.getByRole('banner');
-          const saved = header.getByRole('link', { name: 'Saved titles' });
-          const services = header.getByRole('button', { name: `My services (${count} selected)` });
-          const country = header.getByRole('combobox', {
-            name: 'Country: United States. Change country',
-          });
+          const { header, savedLink, servicesButton, countryButton, servicesDialog } = new HomePage(
+            page
+          );
           await expect(header.getByRole('link', { name: /^Where\s*To\s*Stream$/ })).toBeVisible();
-          await expect(services.getByText(String(count), { exact: true })).toBeVisible();
+          await expect(servicesButton).toHaveAccessibleName(`My services (${count} selected)`);
+          await expect(servicesButton.getByText(String(count), { exact: true })).toBeVisible();
+          await expect(countryButton).toHaveAccessibleName(
+            'Country: United States. Change country'
+          );
 
           const dimensions = await page.evaluate(() => ({
             viewport: window.innerWidth,
@@ -55,9 +57,9 @@ test.describe('Compact header with selected services', () => {
 
           let previousRight = 0;
           for (const [action, minWidth] of [
-            [saved, 40],
-            [services, 78],
-            [country, 50],
+            [savedLink, 40],
+            [servicesButton, 78],
+            [countryButton, 50],
           ] as const) {
             await expect(action).toBeVisible();
             const bounds = (await action.boundingBox())!;
@@ -68,19 +70,18 @@ test.describe('Compact header with selected services', () => {
             expect(previousRight).toBeLessThanOrEqual(width);
           }
 
-          await services.tap();
-          const dialog = page.getByRole('dialog', { name: 'Your streaming services' });
-          await expect(dialog).toBeVisible();
-          await dialog.getByRole('button', { name: 'Close', exact: true }).tap();
-          await expect(dialog).toBeHidden();
+          await servicesButton.tap();
+          await expect(servicesDialog).toBeVisible();
+          await servicesDialog.getByRole('button', { name: 'Close', exact: true }).tap();
+          await expect(servicesDialog).toBeHidden();
 
-          await country.tap();
-          await expect(country).toHaveAttribute('aria-expanded', 'true');
+          await countryButton.tap();
+          await expect(countryButton).toHaveAttribute('aria-expanded', 'true');
           await expect(page.getByPlaceholder('Search countries…')).toBeVisible();
           await page.keyboard.press('Escape');
-          await expect(country).toHaveAttribute('aria-expanded', 'false');
+          await expect(countryButton).toHaveAttribute('aria-expanded', 'false');
 
-          await saved.tap();
+          await savedLink.tap();
           await expect(page).toHaveURL(/\/saved\?country=US$/);
         });
       }
