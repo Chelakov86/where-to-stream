@@ -1,12 +1,93 @@
 import { test, expect } from '../fixtures/test-fixtures';
-import { mockTitleDetails } from '../helpers/api-mock';
+import { mockTitleDetails, setupDefaultMocks } from '../helpers/api-mock';
 import { sampleTitleDetails, WATCH_LINK } from '../helpers/test-data';
+import { HomePage } from '../pages/HomePage';
 
 const viewports = [
   { name: 'mobile', width: 375, height: 667 },
   { name: 'tablet', width: 768, height: 1024 },
   { name: 'desktop', width: 1920, height: 1080 },
 ];
+
+test.describe('Compact header with selected services', () => {
+  test.use({ hasTouch: true });
+
+  const routes = [
+    { path: '/', heading: 'Where can I stream it in United States?' },
+    { path: '/title/movie/550', heading: 'Fight Club' },
+    { path: '/title/movie/550/countries', heading: 'Fight Club: availability by country' },
+    { path: '/saved', heading: 'Saved titles' },
+  ];
+
+  for (const width of [360, 375]) {
+    for (const count of [2, 12]) {
+      for (const { path, heading } of routes) {
+        test(`${path} fits at ${width}px with ${count} services`, async ({ page }) => {
+          await page.setViewportSize({ width, height: 667 });
+          await page.addInitScript(
+            (ids) => {
+              localStorage.setItem('wts.country', JSON.stringify('US'));
+              localStorage.setItem('wts.services', JSON.stringify(ids));
+            },
+            Array.from({ length: count }, (_, index) => index + 1)
+          );
+          await setupDefaultMocks(page);
+          await page.goto(path);
+          await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+
+          const { header, savedLink, servicesButton, countryButton, servicesDialog } = new HomePage(
+            page
+          );
+          await expect(header.getByRole('link', { name: /^Where\s*To\s*Stream$/ })).toBeVisible();
+          await expect(servicesButton).toHaveAccessibleName(`My services (${count} selected)`);
+          await expect(servicesButton.getByText(String(count), { exact: true })).toBeVisible();
+          await expect(countryButton).toHaveAccessibleName(
+            'Country: United States. Change country'
+          );
+
+          const dimensions = await page.evaluate(() => ({
+            viewport: window.innerWidth,
+            document: document.documentElement.scrollWidth,
+          }));
+          // Mobile Chromium can expand innerWidth to accommodate overflowing content.
+          expect(dimensions.document).toBeLessThanOrEqual(width);
+          expect(dimensions.viewport).toBe(width);
+          expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+
+          let previousRight = 0;
+          for (const [action, minWidth] of [
+            [savedLink, 40],
+            [servicesButton, 78],
+            [countryButton, 50],
+          ] as const) {
+            await expect(action).toBeVisible();
+            const bounds = (await action.boundingBox())!;
+            expect(bounds.width).toBeGreaterThanOrEqual(minWidth);
+            expect(bounds.height).toBeGreaterThanOrEqual(40);
+            expect(bounds.x).toBeGreaterThanOrEqual(previousRight);
+            previousRight = bounds.x + bounds.width;
+            expect(previousRight).toBeLessThanOrEqual(width);
+          }
+
+          await servicesButton.tap();
+          await expect(servicesDialog).toBeVisible();
+          await servicesDialog.getByRole('button', { name: 'Close', exact: true }).tap();
+          await expect(servicesDialog).toBeHidden();
+
+          await countryButton.tap();
+          await expect(countryButton).toHaveAttribute('aria-expanded', 'true');
+          await expect(page.getByPlaceholder('Search countries…')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(countryButton).toHaveAttribute('aria-expanded', 'false');
+
+          await savedLink.tap();
+          await expect(page).toHaveURL(/\/saved\?country=US$/);
+        });
+      }
+    }
+  }
+});
 
 test.describe('Responsive Design', () => {
   test('opens country watch options and retains comparison context', async ({
