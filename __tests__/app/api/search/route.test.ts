@@ -93,7 +93,7 @@ describe('GET /api/search', () => {
       mockedTmdbApi.discoverTv.mockResolvedValue(discoverPage([show], 7));
     });
 
-    it('discovers popular movies and series in the watch region, merged by popularity', async () => {
+    it('discovers popular movies and series in the watch region, interleaved by upstream rank', async () => {
       const res = await GET(createRequest({ watchRegion: 'DE' }));
       const data = await res.json();
 
@@ -118,10 +118,10 @@ describe('GET /api/search', () => {
         })
       );
       expect(data.results.map((r: { title: string }) => r.title)).toEqual([
-        'Popular Show',
         'Popular Movie',
+        'Popular Show',
       ]);
-      expect(data.results[1]).toEqual({
+      expect(data.results[0]).toEqual({
         id: 10,
         type: 'movie',
         title: 'Popular Movie',
@@ -133,6 +133,98 @@ describe('GET /api/search', () => {
       });
       expect(data.totalPages).toBe(7);
     });
+
+    it.each([
+      ['default (omitted)', {}],
+      ['explicit popularity', { sort: 'popularity' }],
+      ['relevance fallback', { sort: 'relevance' }],
+    ] as [string, Record<string, string>][])(
+      'interleaves movies and series by upstream rank for type="all" popularity browse (%s)',
+      async (_label, sortParam) => {
+        const movies: TmdbSearchResult[] = [
+          { ...movie, id: 101, title: 'Movie #1', popularity: 90 },
+          { ...movie, id: 102, title: 'Movie #2', popularity: 60 },
+          { ...movie, id: 103, title: 'Movie #3', popularity: 30 },
+        ];
+        const shows: TmdbSearchResult[] = [
+          { ...show, id: 201, name: 'Series #1', popularity: 800 },
+          { ...show, id: 202, name: 'Series #2', popularity: 500 },
+        ];
+        mockedTmdbApi.discoverMovies.mockResolvedValue(discoverPage(movies));
+        mockedTmdbApi.discoverTv.mockResolvedValue(discoverPage(shows));
+
+        const res = await GET(createRequest({ type: 'all', watchRegion: 'US', ...sortParam }));
+        const data = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(
+          data.results.map((r: { type: string; title: string }) => `${r.type}:${r.title}`)
+        ).toEqual([
+          'movie:Movie #1',
+          'tv:Series #1',
+          'movie:Movie #2',
+          'tv:Series #2',
+          'movie:Movie #3',
+        ]);
+      }
+    );
+
+    it.each([
+      ['rating', ['tv:Beta', 'tv:Delta', 'movie:Gamma', 'movie:Alpha']],
+      ['newest', ['tv:Delta', 'movie:Gamma', 'movie:Alpha', 'tv:Beta']],
+      ['oldest', ['tv:Beta', 'movie:Alpha', 'movie:Gamma', 'tv:Delta']],
+      ['title', ['movie:Alpha', 'tv:Beta', 'tv:Delta', 'movie:Gamma']],
+    ] as [string, string[]][])(
+      'sorts combined type="all" browse results globally for explicit %s sort',
+      async (sort, expectedOrder) => {
+        const movies: TmdbSearchResult[] = [
+          {
+            ...movie,
+            id: 101,
+            title: 'Gamma',
+            release_date: '2023-05-01',
+            vote_average: 7.2,
+            popularity: 10,
+          },
+          {
+            ...movie,
+            id: 102,
+            title: 'Alpha',
+            release_date: '2020-01-01',
+            vote_average: 6.5,
+            popularity: 20,
+          },
+        ];
+        const shows: TmdbSearchResult[] = [
+          {
+            ...show,
+            id: 201,
+            name: 'Beta',
+            first_air_date: '2018-03-01',
+            vote_average: 9.1,
+            popularity: 900,
+          },
+          {
+            ...show,
+            id: 202,
+            name: 'Delta',
+            first_air_date: '2025-07-01',
+            vote_average: 8.4,
+            popularity: 800,
+          },
+        ];
+        mockedTmdbApi.discoverMovies.mockResolvedValue(discoverPage(movies));
+        mockedTmdbApi.discoverTv.mockResolvedValue(discoverPage(shows));
+
+        const res = await GET(createRequest({ type: 'all', watchRegion: 'US', sort }));
+        const data = await res.json();
+
+        expect(res.status).toBe(200);
+        expect(
+          data.results.map((r: { type: string; title: string }) => `${r.type}:${r.title}`)
+        ).toEqual(expectedOrder);
+      }
+    );
 
     it('defaults to the US with regional monetization types when no watch region is given', async () => {
       await GET(createRequest({}));
