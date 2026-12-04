@@ -2,7 +2,7 @@
  * API Route: GET /api/providers
  *
  * Fetches the combined list of watch providers for both movies and TV shows.
- * Deduplicates by provider_id and sorts by display_priority.
+ * Deduplicates by provider ID and sorts by the requested region's display priority.
  */
 
 import { getMovieWatchProvidersList, getTvWatchProvidersList } from '@/app/tmdbApi';
@@ -13,12 +13,15 @@ import { withRouteGuard } from '@/app/api/routeGuard';
 import { getClientIdentifier } from '@/app/utils/rateLimiter';
 import { RATE_LIMIT_CONFIG } from '@/app/config';
 
-const toWatchProvider = (provider: TmdbWatchProviderInfo): WatchProvider => ({
-  id: provider.provider_id,
-  name: provider.provider_name,
-  logoUrl: buildTmdbImageUrl(provider.logo_path, 'w92'),
-  priority: provider.display_priority,
-});
+const toWatchProvider = (provider: TmdbWatchProviderInfo, watchRegion?: string): WatchProvider => {
+  const regionalPriority = watchRegion ? provider.display_priorities?.[watchRegion] : undefined;
+  return {
+    id: provider.provider_id,
+    name: provider.provider_name,
+    logoUrl: buildTmdbImageUrl(provider.logo_path, 'w92'),
+    priority: typeof regionalPriority === 'number' ? regionalPriority : provider.display_priority,
+  };
+};
 
 /**
  * GET /api/providers
@@ -44,23 +47,19 @@ export async function GET(request: Request) {
         getTvWatchProvidersList(watchRegion),
       ]);
 
-      // Combine and deduplicate by provider id
+      // Keep the best effective priority for each provider ID.
       const providerMap = new Map<number, WatchProvider>();
-
-      // Add movie providers
-      for (const provider of movieProviders.results) {
-        providerMap.set(provider.provider_id, toWatchProvider(provider));
-      }
-
-      // Add TV providers (skip if already present from movies)
-      for (const provider of tvProviders.results) {
-        if (!providerMap.has(provider.provider_id)) {
-          providerMap.set(provider.provider_id, toWatchProvider(provider));
+      for (const provider of [...movieProviders.results, ...tvProviders.results]) {
+        const candidate = toWatchProvider(provider, watchRegion);
+        const current = providerMap.get(candidate.id);
+        if (!current || candidate.priority < current.priority) {
+          providerMap.set(candidate.id, candidate);
         }
       }
 
-      // Convert to array and sort by priority (lower is better)
-      const providers = Array.from(providerMap.values()).sort((a, b) => a.priority - b.priority);
+      const providers = Array.from(providerMap.values()).sort(
+        (a, b) => a.priority - b.priority || a.name.localeCompare(b.name, 'en') || a.id - b.id
+      );
 
       return new Response(JSON.stringify({ providers }), {
         status: 200,

@@ -1,6 +1,37 @@
 import { test, expect } from '../fixtures/test-fixtures';
+import { sampleProviders } from '../helpers/test-data';
 
 test.describe('My services', () => {
+  test('shows the provider API order when changing the country', async ({ homePage, page }) => {
+    const [netflix, disneyPlus] = sampleProviders;
+    await page.route('**/api/providers?watchRegion=US', (route) =>
+      route.fulfill({ json: { providers: [netflix, disneyPlus] } })
+    );
+    await page.route('**/api/providers?watchRegion=DE', (route) =>
+      route.fulfill({
+        json: {
+          providers: [
+            { ...disneyPlus, priority: 1 },
+            { ...netflix, priority: 2 },
+          ],
+        },
+      })
+    );
+
+    await homePage.openServices();
+    const services = homePage.servicesDialog
+      .getByRole('list', { name: 'Available services' })
+      .getByRole('button');
+    await expect(services).toHaveText([netflix.name, disneyPlus.name]);
+
+    await homePage.servicesDialog
+      .getByRole('combobox', { name: /^Country: United States/ })
+      .click();
+    await page.getByRole('option', { name: 'Germany', exact: true }).click();
+
+    await expect(services).toHaveText([disneyPlus.name, netflix.name]);
+  });
+
   test('picks streaming services and remembers them', async ({ homePage, page }) => {
     await homePage.openServices();
     await homePage.toggleService('Netflix');
