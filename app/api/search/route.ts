@@ -184,16 +184,35 @@ const discoverSortBy = (sort: SortOption | undefined, type: 'movie' | 'tv'): str
   }
 };
 
-const collectResults = (
+const interleaveByUpstreamRank = (
   responses: { type: 'movie' | 'tv'; response: TmdbSearchResponse }[],
   mode: SearchMode
+): NormalizedSearchResult[] =>
+  responses
+    .flatMap(({ type, response }) =>
+      response.results.map((result, index) => ({
+        result: normalizeTmdbResult(result, type, mode),
+        page: response.page,
+        index,
+        type,
+      }))
+    )
+    .sort((a, b) => a.page - b.page || a.index - b.index || a.type.localeCompare(b.type))
+    .map(({ result }) => result);
+
+const collectResults = (
+  responses: { type: 'movie' | 'tv'; response: TmdbSearchResponse }[],
+  mode: SearchMode,
+  options: { interleave?: boolean } = {}
 ): SearchResponse => ({
   page: responses[0]?.response.page ?? 1,
   totalPages: Math.min(Math.max(1, ...responses.map((r) => r.response.total_pages)), MAX_PAGES),
   totalResults: responses.reduce((sum, r) => sum + r.response.total_results, 0),
-  results: responses.flatMap(({ type, response }) =>
-    response.results.map((r) => normalizeTmdbResult(r, type, mode))
-  ),
+  results: options.interleave
+    ? interleaveByUpstreamRank(responses, mode)
+    : responses.flatMap(({ type, response }) =>
+        response.results.map((r) => normalizeTmdbResult(r, type, mode))
+      ),
 });
 
 const typesFor = (params: SearchRequest): ('movie' | 'tv')[] =>
@@ -240,8 +259,15 @@ async function browse(params: SearchRequest): Promise<SearchResponse> {
     })
   );
 
-  const collected = collectResults(responses, 'full');
-  collected.results.sort(SORTERS[params.sort ?? 'popularity']);
+  const sort: SortOption = params.sort && params.sort !== 'relevance' ? params.sort : 'popularity';
+  // TMDB TV popularity sits on a higher scale than Movie popularity. Interleave
+  // equal upstream ranks (movie first on ties) for mixed popularity browsing so
+  // each media type preserves its popularity order and both appear above the fold.
+  const interleave = params.type === 'all' && sort === 'popularity';
+  const collected = collectResults(responses, 'full', { interleave });
+  if (!interleave) {
+    collected.results.sort(SORTERS[sort]);
+  }
   return collected;
 }
 
@@ -282,23 +308,10 @@ async function searchResults(params: SearchRequest, collectAll = false): Promise
     }
   }
 
-  const collected = collectResults(responses, params.mode);
   // TMDB has no comparable relevance score across media types. Interleave
   // equal upstream ranks (movie first on ties), retaining each type's order.
-  let results =
-    params.type === 'all'
-      ? responses
-          .flatMap(({ type, response }) =>
-            response.results.map((result, index) => ({
-              result: normalizeTmdbResult(result, type, params.mode),
-              page: response.page,
-              index,
-              type,
-            }))
-          )
-          .sort((a, b) => a.page - b.page || a.index - b.index || a.type.localeCompare(b.type))
-          .map(({ result }) => result)
-      : collected.results;
+  const collected = collectResults(responses, params.mode, { interleave: params.type === 'all' });
+  let results = collected.results;
   if (collectAll) {
     const seen = new Set<string>();
     results = results.filter((r) => {
