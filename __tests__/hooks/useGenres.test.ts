@@ -44,10 +44,50 @@ it('retries a failure with a stable reload action and deduplicates movie/TV genr
     { id: 28, name: 'Action' },
     { id: 18, name: 'Drama' },
   ]);
+  expect(result.current.genresByType).toEqual({
+    movie: [{ id: 28, name: 'Action' }],
+    tv: [
+      { id: 28, name: 'Action' },
+      { id: 18, name: 'Drama' },
+    ],
+    all: [
+      { id: 28, name: 'Action' },
+      { id: 18, name: 'Drama' },
+    ],
+  });
   expect(result.current.isLoading).toBe(false);
   expect(result.current.error).toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(2);
   expect(fetchMock.mock.calls.every(([url]) => url === '/api/genres')).toBe(true);
+});
+
+it('preserves separate movie and TV lists alongside their deduplicated union', async () => {
+  const movie = [
+    { id: 28, name: 'Action' },
+    { id: 18, name: 'Drama' },
+    { id: 10770, name: 'TV Movie' },
+  ];
+  const tv = [
+    { id: 18, name: 'Drama' },
+    { id: 10764, name: 'Reality' },
+    { id: 10765, name: 'Sci-Fi & Fantasy' },
+  ];
+  (global.fetch as jest.Mock).mockResolvedValueOnce(response(movie, tv));
+  const { result } = renderHook(() => useGenres());
+  expect(result.current.genresByType).toBeNull();
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(result.current.genresByType).toEqual({
+    movie,
+    tv,
+    all: [
+      { id: 28, name: 'Action' },
+      { id: 18, name: 'Drama' },
+      { id: 10770, name: 'TV Movie' },
+      { id: 10764, name: 'Reality' },
+      { id: 10765, name: 'Sci-Fi & Fantasy' },
+    ],
+  });
+  expect(result.current.genres).toEqual(result.current.genresByType?.all);
 });
 
 it('distinguishes a successful empty response from failure', async () => {
@@ -55,6 +95,7 @@ it('distinguishes a successful empty response from failure', async () => {
   const { result } = renderHook(() => useGenres());
   await waitFor(() => expect(result.current.isLoading).toBe(false));
   expect(result.current.genres).toEqual([]);
+  expect(result.current.genresByType).toEqual({ movie: [], tv: [], all: [] });
   expect(result.current.error).toBeNull();
 });
 
