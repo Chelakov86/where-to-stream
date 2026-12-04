@@ -10,14 +10,14 @@ import { Switch } from '@/app/components/ui/switch';
 import ServiceFilterGuidance from '@/app/components/ServiceFilterGuidance';
 import SegmentedControl from '@/app/components/SegmentedControl';
 import { SearchType, SortOption } from '@/app/searchContract';
-import { Genre } from '@/app/types';
 import { languageName } from '@/app/utils/format';
+import { GenresByType, filterCompatibleGenreIds, genresForType } from '@/app/utils/genres';
 import { SearchPageState, activeFilterCount, effectiveSort } from '@/app/utils/searchPageState';
 import { cn } from '@/app/utils/cn';
 
 interface FiltersBarProps {
   state: SearchPageState;
-  genres: Genre[];
+  genres: GenresByType | null;
   genresLoading?: boolean;
   genresError?: string | null;
   onReloadGenres: () => void;
@@ -182,12 +182,32 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
-  const activeCount = activeFilterCount(state);
+  const genresReady = genres !== null && !genresLoading && !genresError;
+  const visibleGenres = genresReady ? genresForType(genres, state.type) : [];
+  const effectiveGenreIds = genresReady
+    ? filterCompatibleGenreIds(state.genreIds, visibleGenres)
+    : state.genreIds;
+  const activeCount = activeFilterCount(
+    effectiveGenreIds === state.genreIds ? state : { ...state, genreIds: effectiveGenreIds }
+  );
   const browsing = !state.query;
   const sortOptions = (Object.keys(SORT_LABELS) as SortOption[]).filter(
     (option) => !(browsing && option === 'relevance')
   );
-  const sortedGenres = [...genres].sort((a, b) => a.name.localeCompare(b.name));
+  const sortedGenres = [...visibleGenres].sort((a, b) => a.name.localeCompare(b.name));
+
+  const handleTypeChange = (type: SearchType) => {
+    if (!genresReady) {
+      onChange({ type });
+      return;
+    }
+    const nextGenreIds = filterCompatibleGenreIds(state.genreIds, genresForType(genres, type));
+    if (nextGenreIds !== state.genreIds) {
+      onChange({ type, genreIds: nextGenreIds });
+    } else {
+      onChange({ type });
+    }
+  };
 
   useLayoutEffect(() => {
     if (!filtersOpen) return;
@@ -207,7 +227,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
         label="Media type"
         options={TYPES}
         value={state.type}
-        onChange={(type) => onChange({ type })}
+        onChange={handleTypeChange}
       />
 
       <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
@@ -255,7 +275,7 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
             ) : (
               <div className="mt-2 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
                 {sortedGenres.map((genre) => {
-                  const on = state.genreIds.includes(genre.id);
+                  const on = effectiveGenreIds.includes(genre.id);
                   return (
                     <Button
                       key={genre.id}
@@ -266,8 +286,8 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
                       onClick={() =>
                         onChange({
                           genreIds: on
-                            ? state.genreIds.filter((id) => id !== genre.id)
-                            : [...state.genreIds, genre.id],
+                            ? effectiveGenreIds.filter((id) => id !== genre.id)
+                            : [...effectiveGenreIds, genre.id],
                         })
                       }
                       className={cn(chipClass(on), 'rounded-full')}

@@ -340,3 +340,215 @@ test.describe('Year draft validation', () => {
     });
   }
 });
+
+test.describe('Media-type genre scoping', () => {
+  const movieGenres = [
+    { id: 28, name: 'Action' },
+    { id: 18, name: 'Drama' },
+    { id: 10770, name: 'TV Movie' },
+  ];
+  const tvGenres = [
+    { id: 18, name: 'Drama' },
+    { id: 10764, name: 'Reality' },
+    { id: 10765, name: 'Sci-Fi & Fantasy' },
+  ];
+
+  test('scopes genre lists and drops incompatible IDs across All, Movies, and Series transitions', async ({
+    homePage,
+    page,
+  }) => {
+    const searchRequests: URLSearchParams[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/search?')) {
+        searchRequests.push(new URL(request.url()).searchParams);
+      }
+    });
+    await page.route('**/api/genres', (route) =>
+      route.fulfill({ json: { movie: movieGenres, tv: tvGenres } })
+    );
+
+    await homePage.goto();
+    await homePage.openFilters();
+
+    const genresGroup = homePage.filtersPopover.getByRole('group', { name: 'Genres' });
+    await expect(genresGroup.getByRole('button')).toHaveText([
+      'Action',
+      'Drama',
+      'Reality',
+      'Sci-Fi & Fantasy',
+      'TV Movie',
+    ]);
+
+    // Pick shared (Drama 18), movie-only (TV Movie 10770), and TV-only (Reality 10764)
+    await genresGroup.getByRole('button', { name: 'Drama', exact: true }).click();
+    await genresGroup.getByRole('button', { name: 'TV Movie', exact: true }).click();
+    await genresGroup.getByRole('button', { name: 'Reality', exact: true }).click();
+    await expect(page).toHaveURL(/genre=18(%2C|,)10770(%2C|,)10764/);
+    await expect(homePage.filtersButton).toContainText('3');
+    await page.keyboard.press('Escape');
+
+    // All -> Movies: drops Reality (10764), retains Drama (18) + TV Movie (10770) in one update
+    const moviesRequest = homePage.nextSearchRequest();
+    await homePage.selectType('Movies');
+    const moviesParams = new URL((await moviesRequest).url()).searchParams;
+    expect(moviesParams.get('type')).toBe('movie');
+    expect(moviesParams.get('genreIds')).toBe('18,10770');
+    await expect(page).toHaveURL(/type=movie/);
+    await expect(page).toHaveURL(/genre=18(%2C|,)10770/);
+    await expect(page).not.toHaveURL(/10764/);
+    await expect(homePage.filtersButton).toContainText('2');
+
+    await homePage.openFilters();
+    await expect(genresGroup.getByRole('button')).toHaveText(['Action', 'Drama', 'TV Movie']);
+    await expect(genresGroup.getByRole('button', { name: 'Drama', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(
+      genresGroup.getByRole('button', { name: 'TV Movie', exact: true })
+    ).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+
+    // Movies -> Series: drops TV Movie (10770), retains Drama (18)
+    const seriesRequest = homePage.nextSearchRequest();
+    await homePage.selectType('Series');
+    const seriesParams = new URL((await seriesRequest).url()).searchParams;
+    expect(seriesParams.get('type')).toBe('tv');
+    expect(seriesParams.get('genreIds')).toBe('18');
+    await expect(page).toHaveURL(/type=tv/);
+    await expect(page).toHaveURL(/genre=18(&|$)/);
+    await expect(page).not.toHaveURL(/10770/);
+    await expect(homePage.filtersButton).toContainText('1');
+
+    await homePage.openFilters();
+    await expect(genresGroup.getByRole('button')).toHaveText([
+      'Drama',
+      'Reality',
+      'Sci-Fi & Fantasy',
+    ]);
+    await expect(genresGroup.getByRole('button', { name: 'Drama', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    // Switch selection to TV-only Reality (10764), then Series -> Movies clears genreIds completely
+    await genresGroup.getByRole('button', { name: 'Reality', exact: true }).click();
+    await genresGroup.getByRole('button', { name: 'Drama', exact: true }).click();
+    await expect(page).toHaveURL(/genre=10764(&|$)/);
+    await expect(homePage.filtersButton).toContainText('1');
+    await page.keyboard.press('Escape');
+
+    const clearedMoviesRequest = homePage.nextSearchRequest();
+    await homePage.selectType('Movies');
+    const clearedMoviesParams = new URL((await clearedMoviesRequest).url()).searchParams;
+    expect(clearedMoviesParams.get('type')).toBe('movie');
+    expect(clearedMoviesParams.has('genreIds')).toBe(false);
+    await expect(page).toHaveURL(/type=movie/);
+    await expect(page).not.toHaveURL(/genre=/);
+    await expect(homePage.filtersButton).not.toContainText('1');
+
+    // Movies -> All retains movie-only Action (28)
+    await homePage.openFilters();
+    await genresGroup.getByRole('button', { name: 'Action', exact: true }).click();
+    await expect(page).toHaveURL(/genre=28/);
+    await page.keyboard.press('Escape');
+
+    const allRequest = homePage.nextSearchRequest();
+    await homePage.selectType('All');
+    const allParams = new URL((await allRequest).url()).searchParams;
+    expect(allParams.get('type')).toBe('all');
+    expect(allParams.get('genreIds')).toBe('28');
+    await expect(page).not.toHaveURL(/type=/);
+    await expect(page).toHaveURL(/genre=28/);
+    await expect(homePage.filtersButton).toContainText('1');
+
+    // Ensure no search request ever sent an incompatible genre for movie or tv
+    for (const params of searchRequests) {
+      const type = params.get('type');
+      const ids = (params.get('genreIds') ?? '').split(',').filter(Boolean).map(Number);
+      if (type === 'movie') {
+        expect(ids).not.toContain(10764);
+        expect(ids).not.toContain(10765);
+      } else if (type === 'tv') {
+        expect(ids).not.toContain(28);
+        expect(ids).not.toContain(10770);
+      }
+    }
+  });
+
+  test('reconciles incompatible bookmarked genre IDs once genres load', async ({
+    homePage,
+    page,
+  }) => {
+    const searchRequests: URLSearchParams[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/search?')) {
+        searchRequests.push(new URL(request.url()).searchParams);
+      }
+    });
+    await page.route('**/api/genres', (route) =>
+      route.fulfill({ json: { movie: movieGenres, tv: tvGenres } })
+    );
+
+    await homePage.goto('type=movie&genre=18,10764');
+    await expect(page).toHaveURL(/type=movie/);
+    await expect(page).toHaveURL(/genre=18(&|$)/);
+    await expect(page).not.toHaveURL(/10764/);
+    await expect(homePage.filtersButton).toContainText('1');
+    await expect.poll(() => searchRequests[searchRequests.length - 1]?.get('genreIds')).toBe('18');
+
+    await homePage.openFilters();
+    const genresGroup = homePage.filtersPopover.getByRole('group', { name: 'Genres' });
+    await expect(genresGroup.getByRole('button', { name: 'Drama', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await expect(genresGroup.getByRole('button', { name: 'Reality', exact: true })).toHaveCount(0);
+  });
+
+  test('preserves existing selection during genre-loading errors and reconciles on retry', async ({
+    homePage,
+    page,
+  }) => {
+    let attempts = 0;
+    const searchRequests: URLSearchParams[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/search?')) {
+        searchRequests.push(new URL(request.url()).searchParams);
+      }
+    });
+    await page.route('**/api/genres', async (route) => {
+      attempts += 1;
+      if (attempts === 1) {
+        await route.fulfill({ status: 502, json: { error: 'down' } });
+      } else {
+        await route.fulfill({ json: { movie: movieGenres, tv: tvGenres } });
+      }
+    });
+
+    await homePage.goto('type=movie&genre=18,10764');
+    await homePage.openFilters();
+    await expect(homePage.filtersPopover.getByRole('alert')).toContainText(
+      "We couldn't load genres"
+    );
+    await expect(page).toHaveURL(/genre=18(%2C|,)10764/);
+    await expect(homePage.filtersButton).toContainText('2');
+
+    await page.keyboard.press('Escape');
+    await homePage.selectType('Series');
+    await expect(page).toHaveURL(/type=tv/);
+    await expect(page).toHaveURL(/genre=18(%2C|,)10764/);
+    await expect(homePage.filtersButton).toContainText('2');
+
+    await homePage.selectType('Movies');
+    await expect(page).toHaveURL(/type=movie/);
+    await expect(page).toHaveURL(/genre=18(%2C|,)10764/);
+
+    await homePage.openFilters();
+    await homePage.filtersPopover.getByRole('button', { name: 'Retry genres' }).click();
+    await expect(page).toHaveURL(/genre=18(&|$)/);
+    await expect(page).not.toHaveURL(/10764/);
+    await expect(homePage.filtersButton).toContainText('1');
+    await expect.poll(() => searchRequests[searchRequests.length - 1]?.get('genreIds')).toBe('18');
+  });
+});

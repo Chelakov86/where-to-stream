@@ -17,6 +17,7 @@ import { useActiveCountry, useMyServices } from '@/app/hooks/usePreferences';
 import { SearchResponse, serializeSearchRequest } from '@/app/searchContract';
 import { saveSearchPosition, restoreSearchPosition } from '@/app/utils/searchPosition';
 import { getCountryName } from '@/app/utils/countries';
+import { filterCompatibleGenreIds, genresForType } from '@/app/utils/genres';
 import {
   SearchPageState,
   parseSearchPageState,
@@ -35,11 +36,27 @@ const SearchView: React.FC = () => {
   const { country, ready: countryReady } = useActiveCountry();
   const { services, ready: servicesReady } = useMyServices();
   const {
-    genres,
+    genresByType,
     isLoading: genresLoading,
     error: genresError,
     reload: reloadGenres,
   } = useGenres();
+
+  const genresReady = genresByType !== null && !genresLoading && !genresError;
+  const compatibleGenreIds = useMemo(
+    () =>
+      genresReady
+        ? filterCompatibleGenreIds(state.genreIds, genresForType(genresByType, state.type))
+        : state.genreIds,
+    [genresReady, genresByType, state.genreIds, state.type]
+  );
+  const effectiveState = useMemo(
+    () =>
+      compatibleGenreIds === state.genreIds
+        ? state
+        : { ...state, genreIds: compatibleGenreIds, page: 1 },
+    [state, compatibleGenreIds]
+  );
 
   const navigate = useCallback(
     (next: SearchPageState, history: 'replace' | 'push' = 'replace') => {
@@ -55,39 +72,65 @@ const SearchView: React.FC = () => {
   );
 
   const update = useCallback(
-    (patch: Partial<SearchPageState>) => navigate({ ...state, ...patch, page: 1 }),
-    [navigate, state]
+    (patch: Partial<SearchPageState>) => {
+      const next: SearchPageState = { ...effectiveState, ...patch, page: 1 };
+      if (genresReady && patch.type !== undefined && patch.genreIds === undefined) {
+        next.genreIds = filterCompatibleGenreIds(
+          next.genreIds,
+          genresForType(genresByType, next.type)
+        );
+      }
+      navigate(next);
+    },
+    [effectiveState, genresReady, genresByType, navigate]
   );
+
+  const reconciledHrefRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!genresReady || compatibleGenreIds === state.genreIds) {
+      reconciledHrefRef.current = null;
+      return;
+    }
+    const query = serializeSearchPageState(effectiveState, searchParams?.get('country'));
+    const href = query ? `/?${query}` : '/';
+    if (reconciledHrefRef.current === href) return;
+    reconciledHrefRef.current = href;
+    navigate(effectiveState);
+  }, [genresReady, compatibleGenreIds, state.genreIds, effectiveState, searchParams, navigate]);
+
   const previousServiceCount = useRef(services.length);
   useEffect(() => {
-    if (previousServiceCount.current > 0 && services.length === 0 && state.mine) {
-      navigate({ ...state, mine: false });
+    if (previousServiceCount.current > 0 && services.length === 0 && effectiveState.mine) {
+      navigate({ ...effectiveState, mine: false });
     }
     previousServiceCount.current = services.length;
-  }, [services.length, state, navigate]);
+  }, [services.length, effectiveState, navigate]);
 
   const setQuery = useCallback(
     (query: string) => {
       const next = serializeSearchPageState(
-        { ...state, query, page: 1 },
+        { ...effectiveState, query, page: 1 },
         searchParams?.get('country')
       );
       // Next.js syncs native history updates with useSearchParams. Updating
       // synchronously avoids racing a pending search navigation against a title selection.
       window.history.replaceState(null, '', next ? `/?${next}` : '/');
     },
-    [state, searchParams]
+    [effectiveState, searchParams]
   );
 
   const apiUrl =
     countryReady && servicesReady
-      ? `/api/search?${serializeSearchRequest(toSearchRequestParams(state, country, services), {
-          page: state.page,
-        })}`
+      ? `/api/search?${serializeSearchRequest(
+          toSearchRequestParams(effectiveState, country, services),
+          {
+            page: effectiveState.page,
+          }
+        )}`
       : null;
   const { data, error, failure, isLoading, reload } = useApiResource<SearchResponse>(apiUrl);
 
-  const returnTo = `/?${serializeSearchPageState(state, country)}`;
+  const returnTo = `/?${serializeSearchPageState(effectiveState, country)}`;
   const rememberPosition = () => saveSearchPosition(returnTo);
   useEffect(() => {
     if (!data) return;
@@ -95,15 +138,15 @@ const SearchView: React.FC = () => {
     return () => cancelAnimationFrame(frame);
   }, [data, returnTo]);
 
-  const currentPage = data?.page ?? state.page;
-  const browsing = state.query === '';
+  const currentPage = data?.page ?? effectiveState.page;
+  const browsing = effectiveState.query === '';
   const countryName = getCountryName(country);
-  const onlyMine = state.mine && services.length > 0;
+  const onlyMine = effectiveState.mine && services.length > 0;
   const heading = browsing
     ? onlyMine
       ? `Popular on your services in ${countryName}`
       : `Popular in ${countryName}`
-    : `Results for “${state.query}”`;
+    : `Results for “${effectiveState.query}”`;
 
   return (
     <main className="pb-20">
@@ -118,7 +161,7 @@ const SearchView: React.FC = () => {
           </p>
           <div className="mt-7">
             <SearchBox
-              value={state.query}
+              value={effectiveState.query}
               onChange={setQuery}
               country={country}
               returnTo={returnTo}
@@ -139,8 +182,8 @@ const SearchView: React.FC = () => {
           </h2>
 
           <FiltersBar
-            state={state}
-            genres={genres}
+            state={effectiveState}
+            genres={genresByType}
             genresLoading={genresLoading}
             genresError={genresError}
             onReloadGenres={reloadGenres}
@@ -227,7 +270,7 @@ const SearchView: React.FC = () => {
                 <Button
                   variant="outline"
                   disabled={currentPage <= 1}
-                  onClick={() => navigate({ ...state, page: currentPage - 1 }, 'push')}
+                  onClick={() => navigate({ ...effectiveState, page: currentPage - 1 }, 'push')}
                 >
                   Previous
                 </Button>
@@ -237,7 +280,7 @@ const SearchView: React.FC = () => {
                 <Button
                   variant="outline"
                   disabled={currentPage >= data.totalPages}
-                  onClick={() => navigate({ ...state, page: currentPage + 1 }, 'push')}
+                  onClick={() => navigate({ ...effectiveState, page: currentPage + 1 }, 'push')}
                 >
                   Next
                 </Button>

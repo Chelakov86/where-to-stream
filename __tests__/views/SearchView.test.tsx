@@ -284,3 +284,134 @@ it('recovers genres independently while preserving URL filters and catalogue res
   expect(replace).not.toHaveBeenCalled();
   expect(push).not.toHaveBeenCalled();
 });
+
+describe('SearchView media-type genre scoping', () => {
+  const scopedGenres = {
+    movie: [
+      { id: 28, name: 'Action' },
+      { id: 18, name: 'Drama' },
+      { id: 10770, name: 'TV Movie' },
+    ],
+    tv: [
+      { id: 18, name: 'Drama' },
+      { id: 10764, name: 'Reality' },
+      { id: 10765, name: 'Sci-Fi & Fantasy' },
+    ],
+  };
+
+  const mockScopedFetch = (
+    genresReply: () => Promise<{ ok: boolean; json?: () => Promise<unknown> }> = async () => ({
+      ok: true,
+      json: async () => scopedGenres,
+    })
+  ) => {
+    const fetchMock = jest.fn(async (url: string) => {
+      if (url === '/api/genres') return genresReply();
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ page: 1, totalPages: 1, totalResults: 2, results }),
+      };
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  };
+
+  beforeEach(() => {
+    clearApiResourceCache();
+    localStorage.clear();
+    localStorage.setItem('wts.country', '"US"');
+    mockSearch = '';
+    replace.mockClear();
+    push.mockClear();
+  });
+
+  it('drops incompatible genre IDs in a single URL update when switching media types', async () => {
+    mockSearch = 'type=movie&genre=18,10770&page=3&country=GB';
+    mockScopedFetch();
+    render(<SearchView />);
+
+    await screen.findByRole('link', { name: /Dune: Part Two/ });
+    await userEvent.click(screen.getByRole('button', { name: /Filters/ }));
+    expect(await screen.findByRole('button', { name: 'TV Movie' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.queryByRole('button', { name: 'Reality' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Series' }));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/?type=tv&genre=18&country=GB', { scroll: false });
+  });
+
+  it('drops TV-only genre IDs in a single URL update when switching from Series to Movies', async () => {
+    mockSearch = 'type=tv&genre=10764,18&rating=7';
+    mockScopedFetch();
+    render(<SearchView />);
+
+    await screen.findByRole('link', { name: /Dune: Part Two/ });
+    await userEvent.click(screen.getByRole('button', { name: /Filters/ }));
+    expect(await screen.findByRole('button', { name: 'Reality' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.queryByRole('button', { name: 'TV Movie' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Movies' }));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith('/?type=movie&genre=18&rating=7', { scroll: false });
+  });
+
+  it('reconciles incompatible restored URL genre IDs once genre data loads', async () => {
+    mockSearch = 'type=movie&genre=18,10764&page=2&country=GB';
+    const fetchMock = mockScopedFetch();
+    render(<SearchView />);
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/?type=movie&genre=18&country=GB', { scroll: false })
+    );
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('1');
+
+    const searchCalls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith('/api/search'));
+    const latestParams = new URLSearchParams(searchCalls[searchCalls.length - 1].split('?')[1]);
+    expect(latestParams.get('type')).toBe('movie');
+    expect(latestParams.get('genreIds')).toBe('18');
+    expect(latestParams.get('page')).toBe('1');
+  });
+
+  it('preserves existing genre selections during genre-loading errors and reconciles after retry', async () => {
+    mockSearch = 'type=movie&genre=18,10764&country=US';
+    let attempt = 0;
+    const fetchMock = mockScopedFetch(async () => {
+      attempt += 1;
+      if (attempt === 1) return { ok: false };
+      return { ok: true, json: async () => scopedGenres };
+    });
+    render(<SearchView />);
+
+    await screen.findByRole('link', { name: /Dune: Part Two/ });
+    await userEvent.click(screen.getByRole('button', { name: /Filters/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load genres");
+    expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('2');
+    expect(replace).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retry genres' }));
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/?type=movie&genre=18&country=US', { scroll: false })
+    );
+    expect(screen.getByRole('button', { name: /Filters/ })).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: 'Drama' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Reality' })).not.toBeInTheDocument();
+
+    const searchCalls = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith('/api/search'));
+    const latestParams = new URLSearchParams(searchCalls[searchCalls.length - 1].split('?')[1]);
+    expect(latestParams.get('genreIds')).toBe('18');
+  });
+});
