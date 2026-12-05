@@ -68,6 +68,9 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
     });
   }, [title, filter, onlyMine, pinned, country, services]);
 
+  const totalCountries = title ? Object.keys(title.availability).length : 0;
+  const hasActiveFilters = filter.trim().length > 0 || (onlyMine && services.length > 0);
+
   return (
     <main>
       <PageContainer className="max-w-4xl pb-20 pt-6">
@@ -100,8 +103,8 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
               {title.title}: availability by country
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Listed in {pluralize(Object.keys(title.availability).length, 'country', 'countries')}.
-              Pin the ones you care about to keep them on top.
+              Listed in {pluralize(totalCountries, 'country', 'countries')}. Pin the ones you care
+              about to keep them on top.
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-2">
@@ -129,7 +132,14 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
             <ServiceFilterGuidance
               hasServices={services.length > 0}
               id="countries-services-guidance"
+              className="mt-3"
             />
+
+            {hasActiveFilters && (
+              <p role="status" className="mt-3 text-sm text-muted-foreground">
+                Showing {codes.length} of {pluralize(totalCountries, 'country', 'countries')}
+              </p>
+            )}
 
             {codes.length === 0 ? (
               <EmptyState className="mt-10" title="No countries match those filters." />
@@ -207,7 +217,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
                               <span className="sr-only"> for {entry.countryName}</span>
                             </span>
                             <ArrowUpRight className="size-4" aria-hidden="true" />
-                            <span>(opens in a new tab)</span>
+                            <span className="sr-only"> (opens in a new tab)</span>
                           </a>
                         </Button>
                       ) : (

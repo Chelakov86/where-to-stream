@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import TitleView from '@/app/views/TitleView';
@@ -40,10 +40,11 @@ describe('TitleView', () => {
     expect(screen.getByText('Mischief. Mayhem. Soap.')).toBeInTheDocument();
     expect(screen.getByText('Film')).toBeInTheDocument();
     expect(screen.getByText('1999')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Watch trailer/ })).toHaveAttribute(
-      'href',
-      'https://www.youtube.com/watch?v=abc'
-    );
+    const trailerLink = screen.getByRole('link', { name: 'Watch trailer (opens in a new tab)' });
+    expect(trailerLink).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
+    expect(trailerLink).toHaveAttribute('target', '_blank');
+    expect(trailerLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(trailerLink).getByText('(opens in a new tab)')).toHaveClass('sr-only');
   });
 
   it('renders TV-specific metadata like season count', async () => {

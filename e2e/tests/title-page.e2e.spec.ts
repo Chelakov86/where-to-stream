@@ -15,6 +15,9 @@ test.describe('Title page', () => {
       'href',
       'https://www.youtube.com/watch?v=qtRKdVHc-cE'
     );
+    await expect(titlePage.trailerLink).toHaveAttribute('target', '_blank');
+    await expect(titlePage.trailerLink).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(titlePage.trailerLink.getByText('(opens in a new tab)')).toHaveClass(/sr-only/);
   });
 
   test('shows where to watch in the user country', async ({ titlePage }) => {
@@ -27,6 +30,9 @@ test.describe('Title page', () => {
     await expect(titlePage.provider('Netflix').getByRole('link')).toHaveCount(0);
     await expect(titlePage.watchOptionsLink).toHaveAttribute('href', WATCH_LINK);
     await expect(titlePage.watchOptionsLink).toHaveAttribute('target', '_blank');
+    await expect(titlePage.watchOptionsLink.getByText('(opens in a new tab)')).toHaveClass(
+      /sr-only/
+    );
   });
 
   test('keeps the TMDB action inside the panel on narrow screens', async ({ titlePage, page }) => {
@@ -107,14 +113,76 @@ test.describe('Country comparison', () => {
     ]);
   });
 
-  test('filters countries by name', async ({ countriesPage }) => {
+  test('filters countries by name and services with polite count status', async ({
+    countriesPage,
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('wts.services', '[8]'));
     await countriesPage.gotoCountries('movie', 550);
+
+    await expect(countriesPage.filterStatus).toHaveCount(0);
+
+    await countriesPage.filterInput.fill('   ');
+    await expect(countriesPage.filterStatus).toHaveCount(0);
 
     await countriesPage.filterInput.fill('king');
     await expect(countriesPage.countryNames).toHaveText(['United Kingdom']);
+    await expect(countriesPage.filterStatus).toHaveText('Showing 1 of 3 countries');
 
     await countriesPage.filterInput.fill('atlantis');
     await expect(countriesPage.noMatches).toBeVisible();
+    await expect(countriesPage.filterStatus).toHaveText('Showing 0 of 3 countries');
+
+    await countriesPage.filterInput.fill('');
+    await expect(countriesPage.filterStatus).toHaveCount(0);
+
+    await countriesPage.onMyServicesButton.click();
+    await expect(countriesPage.countryNames).toHaveText(['United States', 'United Kingdom']);
+    await expect(countriesPage.filterStatus).toHaveText('Showing 2 of 3 countries');
+
+    await countriesPage.onMyServicesButton.click();
+    await expect(countriesPage.filterStatus).toHaveCount(0);
+  });
+
+  test('keeps vertical spacing above service guidance and visually hides new-tab text', async ({
+    countriesPage,
+    page,
+  }) => {
+    await countriesPage.gotoCountries('movie', 550);
+
+    for (const viewport of [
+      { width: 1280, height: 720 },
+      { width: 375, height: 667 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const services of ['[]', '[8]']) {
+        await page.evaluate((value) => localStorage.setItem('wts.services', value), services);
+        await countriesPage.gotoCountries('movie', 550);
+
+        const filterInputBox = (await countriesPage.filterInput.boundingBox())!;
+        const onMyServicesBox = (await countriesPage.onMyServicesButton.boundingBox())!;
+        const chooseServicesBox = (await page
+          .getByRole('button', { name: 'Choose services', exact: true })
+          .boundingBox())!;
+        const filterBarBottom = Math.max(
+          filterInputBox.y + filterInputBox.height,
+          onMyServicesBox.y + onMyServicesBox.height
+        );
+        let guidanceTop = chooseServicesBox.y;
+        if (services === '[]') {
+          const guidanceTextBox = (await page
+            .getByText('Select your streaming services to use this filter.')
+            .boundingBox())!;
+          guidanceTop = Math.min(guidanceTextBox.y, chooseServicesBox.y);
+        }
+        expect(guidanceTop - filterBarBottom).toBeGreaterThanOrEqual(8);
+      }
+    }
+
+    const tmdbLink = countriesPage.card('United States').getByRole('link', {
+      name: 'View watch options on TMDB for United States (opens in a new tab)',
+    });
+    await expect(tmdbLink.getByText('(opens in a new tab)')).toHaveClass(/sr-only/);
   });
 
   test('goes back to the title', async ({ countriesPage, page }) => {

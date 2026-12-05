@@ -64,6 +64,7 @@ describe('AvailabilityPanel', () => {
     expect(action).toHaveAttribute('target', '_blank');
     expect(action).toHaveAttribute('rel', 'noopener noreferrer');
     expect(action).toHaveTextContent('View watch options on TMDB (opens in a new tab)');
+    expect(within(action).getByText('(opens in a new tab)')).toHaveClass('sr-only');
     expect(screen.getAllByRole('link')).toHaveLength(2);
     await user.tab();
     await user.tab();
