@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import CountriesView from '@/app/views/CountriesView';
 import { clearApiResourceCache } from '@/app/hooks/useApiResource';
-import { mockMovie } from '../mocks';
+import { mockMovie, mockTv } from '../mocks';
 
 jest.mock('next/navigation', () => ({
   useSearchParams: () => null,
@@ -44,25 +44,88 @@ describe('CountriesView', () => {
     expect(screen.getByText('Your country')).toBeInTheDocument();
   });
 
-  it('filters countries by name', async () => {
+  it('filters countries by name and announces the filtered count', async () => {
     mockFetch({ ok: true, body: mockMovie });
     render(<CountriesView type="movie" id={550} />);
 
     await screen.findByRole('heading', { name: 'United States' });
-    await userEvent.type(screen.getByPlaceholderText('Filter countries…'), 'German');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
 
+    const input = screen.getByPlaceholderText('Filter countries…');
+    await userEvent.type(input, '   ');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    await userEvent.clear(input);
+    await userEvent.type(input, 'German');
+
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 countries');
     expect(screen.getByRole('heading', { name: 'Germany' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'United States' })).not.toBeInTheDocument();
+
+    await userEvent.clear(input);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('shows an empty state when no country matches the filter', async () => {
+  it('announces the filtered count when On my services is active and clears it when toggled off', async () => {
+    localStorage.setItem('wts.services', '[8]');
+    mockFetch({ ok: true, body: mockMovie });
+    render(<CountriesView type="movie" id={550} />);
+
+    await screen.findByRole('heading', { name: 'United States' });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    const onMyServices = screen.getByRole('button', { name: 'On my services' });
+    await userEvent.click(onMyServices);
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 3 countries');
+
+    await userEvent.type(screen.getByPlaceholderText('Filter countries…'), 'United Kingdom');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 3 countries');
+
+    await userEvent.clear(screen.getByPlaceholderText('Filter countries…'));
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 3 countries');
+
+    await userEvent.click(onMyServices);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('pluralizes the filtered count for a single country', async () => {
+    mockFetch({ ok: true, body: mockTv });
+    render(<CountriesView type="tv" id={1399} />);
+
+    await screen.findByRole('heading', { name: 'Canada' });
+    const input = screen.getByPlaceholderText('Filter countries…');
+
+    await userEvent.type(input, 'Can');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 1 of 1 country');
+
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Nowhere');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 1 country');
+  });
+
+  it('shows an empty state and zero count when no country matches the filter', async () => {
     mockFetch({ ok: true, body: mockMovie });
     render(<CountriesView type="movie" id={550} />);
 
     await screen.findByRole('heading', { name: 'United States' });
     await userEvent.type(screen.getByPlaceholderText('Filter countries…'), 'Nowhereland');
 
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 3 countries');
     expect(screen.getByText('No countries match those filters.')).toBeInTheDocument();
+  });
+
+  it('separates the service filter guidance below the country filter bar', async () => {
+    mockFetch({ ok: true, body: mockMovie });
+    render(<CountriesView type="movie" id={550} />);
+
+    await screen.findByRole('heading', { name: 'United States' });
+    const guidanceText = screen.getByText('Select your streaming services to use this filter.');
+    expect(guidanceText).toHaveAttribute('id', 'countries-services-guidance');
+    expect(screen.getByRole('button', { name: 'On my services' })).toHaveAttribute(
+      'aria-describedby',
+      'countries-services-guidance'
+    );
+    expect(guidanceText.parentElement).toHaveClass('mt-3');
   });
 
   it('toggles pinning a country', async () => {
@@ -91,6 +154,7 @@ describe('CountriesView', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
       expect(link).toHaveTextContent('View watch options on TMDB');
+      expect(within(link).getByText('(opens in a new tab)')).toHaveClass('sr-only');
     }
 
     await userEvent.click(screen.getByRole('button', { name: 'Pin Germany' }));

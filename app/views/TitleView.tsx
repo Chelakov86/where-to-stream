@@ -197,6 +197,7 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
                     <Button variant="outline" asChild>
                       <a href={title.trailerUrl} target="_blank" rel="noopener noreferrer">
                         <Play aria-hidden="true" /> Watch trailer
+                        <span className="sr-only"> (opens in a new tab)</span>
                       </a>
                     </Button>
                   )}
