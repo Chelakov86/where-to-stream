@@ -21,6 +21,25 @@ describe('EmptyState', () => {
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
   });
 
+  it('renders multiple actions in a wrapping flex container', () => {
+    render(
+      <EmptyState
+        title="Nothing here"
+        action={
+          <>
+            <button type="button">Primary</button>
+            <button type="button">Secondary</button>
+          </>
+        }
+      />
+    );
+    const primary = screen.getByRole('button', { name: 'Primary' });
+    const secondary = screen.getByRole('button', { name: 'Secondary' });
+    expect(primary).toBeInTheDocument();
+    expect(secondary).toBeInTheDocument();
+    expect(primary.parentElement).toHaveClass('flex', 'flex-wrap', 'justify-center', 'gap-2');
+  });
+
   it('renders the icon when provided', () => {
     render(<EmptyState title="Nothing here" icon={Bookmark} />);
     expect(document.querySelector('svg')).toBeInTheDocument();

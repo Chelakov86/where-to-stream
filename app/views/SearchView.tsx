@@ -20,6 +20,7 @@ import { getCountryName } from '@/app/utils/countries';
 import { filterCompatibleGenreIds, genresForType } from '@/app/utils/genres';
 import {
   SearchPageState,
+  activeFilterCount,
   parseSearchPageState,
   serializeSearchPageState,
   toSearchRequestParams,
@@ -142,11 +143,67 @@ const SearchView: React.FC = () => {
   const browsing = effectiveState.query === '';
   const countryName = getCountryName(country);
   const onlyMine = effectiveState.mine && services.length > 0;
+  const upstreamEmptyPage = data?.paginationScope === 'upstream' && data.totalPages > 1;
+  const onlyMineEmpty = onlyMine && !data?.resultsTruncated && !upstreamEmptyPage;
+  const hasOtherFilters = effectiveState.type !== 'all' || activeFilterCount(effectiveState) > 0;
   const heading = browsing
     ? onlyMine
       ? `Popular on your services in ${countryName}`
       : `Popular in ${countryName}`
     : `Results for “${effectiveState.query}”`;
+
+  const resetFiltersButton = (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() =>
+        update({
+          type: 'all',
+          genreIds: [],
+          yearFrom: undefined,
+          yearTo: undefined,
+          minRating: 0,
+          language: '',
+          mine: false,
+        })
+      }
+    >
+      <Compass aria-hidden="true" /> Reset filters
+    </Button>
+  );
+
+  const emptyTitle = data?.resultsTruncated
+    ? 'No matches in the inspected results'
+    : upstreamEmptyPage
+      ? 'No matches on this page'
+      : browsing
+        ? 'Nothing matched those filters'
+        : 'No titles found';
+
+  const emptyDescription = data?.resultsTruncated
+    ? 'This search is incomplete. Use a more specific title query to inspect more relevant matches.'
+    : upstreamEmptyPage
+      ? 'Try another page, or loosen the year, rating and genre filters.'
+      : onlyMine
+        ? browsing
+          ? hasOtherFilters
+            ? `Only my services is active for ${countryName}. Show all services, or loosen your other filters.`
+            : `Only my services is active for ${countryName}. Show all services to browse titles across every platform.`
+          : hasOtherFilters
+            ? `Only my services is active for ${countryName}. Show all services, try a different spelling, or loosen your other filters.`
+            : `Only my services is active for ${countryName}. Show all services to see matches outside your subscriptions, or try a different spelling.`
+        : 'Try a different spelling, or loosen the year, rating and genre filters.';
+
+  const emptyAction = onlyMineEmpty ? (
+    <>
+      <Button type="button" onClick={() => update({ mine: false })}>
+        Show all services
+      </Button>
+      {hasOtherFilters && resetFiltersButton}
+    </>
+  ) : (
+    resetFiltersButton
+  );
 
   return (
     <div className="pb-20">
@@ -204,40 +261,9 @@ const SearchView: React.FC = () => {
             ) : data.results.length === 0 ? (
               <EmptyState
                 icon={SearchX}
-                title={
-                  data.resultsTruncated
-                    ? 'No matches in the inspected results'
-                    : data.paginationScope === 'upstream' && data.totalPages > 1
-                      ? 'No matches on this page'
-                      : browsing
-                        ? 'Nothing matched those filters'
-                        : 'No titles found'
-                }
-                description={
-                  data.resultsTruncated
-                    ? 'This search is incomplete. Use a more specific title query to inspect more relevant matches.'
-                    : data.paginationScope === 'upstream' && data.totalPages > 1
-                      ? 'Try another page, or loosen the year, rating and genre filters.'
-                      : 'Try a different spelling, or loosen the year, rating and genre filters.'
-                }
-                action={
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      update({
-                        type: 'all',
-                        genreIds: [],
-                        yearFrom: undefined,
-                        yearTo: undefined,
-                        minRating: 0,
-                        language: '',
-                        mine: false,
-                      })
-                    }
-                  >
-                    <Compass aria-hidden="true" /> Reset filters
-                  </Button>
-                }
+                title={emptyTitle}
+                description={emptyDescription}
+                action={emptyAction}
               />
             ) : (
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
