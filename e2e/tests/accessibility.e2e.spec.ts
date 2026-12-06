@@ -190,6 +190,7 @@ test.describe('Accessibility', () => {
       '/title/movie/550',
       '/title/movie/550/countries',
       '/title/person/1',
+      '/unknown-route',
     ]) {
       await page.goto(path);
       await expect(page.getByRole('main')).toHaveCount(1);

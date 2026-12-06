@@ -5,6 +5,7 @@ import {
   mockSearchError,
   mockTitleDetails,
   mockTitleDetailsError,
+  setupDefaultMocks,
 } from '../helpers/api-mock';
 
 test.describe('Error Handling', () => {
@@ -47,11 +48,34 @@ test.describe('Error Handling', () => {
     );
   });
 
-  test('returns a 404 page for invalid title routes', async ({ page }) => {
-    const response = await page.goto('/title/person/1');
-    expect(response?.status()).toBe(404);
-    await expect(page.getByText('This page could not be found.')).toBeVisible();
-  });
+  for (const path of ['/title/invalid/123', '/title/person/1', '/unknown-route']) {
+    test(`renders the themed 404 page with navigation back to search for ${path}`, async ({
+      page,
+    }) => {
+      await setupDefaultMocks(page);
+      const response = await page.goto(path);
+      expect(response?.status()).toBe(404);
+
+      const main = page.getByRole('main');
+      await expect(main).toHaveCount(1);
+      await expect(main).toHaveAttribute('id', 'main-content');
+
+      const headings = page.getByRole('heading', { level: 1 });
+      await expect(headings).toHaveCount(1);
+      await expect(headings).toHaveText('Page not found');
+      await expect(main.getByText('404', { exact: true })).toBeVisible();
+
+      const backToSearch = main.getByRole('link', { name: 'Back to search' });
+      await expect(backToSearch).toBeVisible();
+      await expect(backToSearch).toHaveAttribute('href', '/');
+
+      await backToSearch.click();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(
+        page.getByRole('combobox', { name: 'Search movies and TV shows' })
+      ).toBeVisible();
+    });
+  }
 
   test('keeps filters usable when genres fail to load', async ({ homePage, page }) => {
     await page.route('**/api/genres', (route) =>
