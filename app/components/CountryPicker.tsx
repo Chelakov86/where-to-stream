@@ -64,9 +64,9 @@ const CountryPicker: React.FC<CountryPickerProps> = ({ country, onChange }) => {
           <ChevronsUpDown className="hidden opacity-60 md:block" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-0">
-        <Command>
-          <CommandInput placeholder="Search countries…" />
+      <PopoverContent align="end" aria-label="Choose country" className="w-72 p-0">
+        <Command label="Search countries">
+          <CommandInput placeholder="Search countries…" aria-label="Search countries" />
           <CommandList>
             <CommandEmpty>No matching country.</CommandEmpty>
             {pinned.length > 0 && (

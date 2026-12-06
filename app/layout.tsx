@@ -41,13 +41,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-background font-body text-foreground antialiased">
         <ErrorBoundary>
           <div className="flex min-h-screen flex-col">
+            <a
+              href="#main-content"
+              className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+            >
+              Skip to main content
+            </a>
             <Suspense fallback={<div className="h-16 border-b border-border" />}>
               <AppHeader />
             </Suspense>
             <PageContainer>
               <PreferenceWarning />
             </PageContainer>
-            <div className="flex-grow">{children}</div>
+            <main
+              id="main-content"
+              tabIndex={-1}
+              className="flex-grow scroll-mt-16 focus:outline-none"
+            >
+              {children}
+            </main>
             <Footer />
           </div>
         </ErrorBoundary>

@@ -149,7 +149,7 @@ const SearchView: React.FC = () => {
     : `Results for “${effectiveState.query}”`;
 
   return (
-    <main className="pb-20">
+    <div className="pb-20">
       <section className="border-b border-border bg-card/30 py-10 sm:py-14">
         <PageContainer className="max-w-3xl text-center">
           <h1 className="font-display text-3xl font-semibold sm:text-4xl">
@@ -289,7 +289,7 @@ const SearchView: React.FC = () => {
           </div>
         </section>
       </PageContainer>
-    </main>
+    </div>
   );
 };
 

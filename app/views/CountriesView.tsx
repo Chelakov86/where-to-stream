@@ -72,7 +72,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
   const hasActiveFilters = filter.trim().length > 0 || (onlyMine && services.length > 0);
 
   return (
-    <main>
+    <div>
       <PageContainer className="max-w-4xl pb-20 pt-6">
         <Link
           href={titleHref(type, id, country, params?.get('returnTo') ?? undefined)}
@@ -233,7 +233,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
           </>
         )}
       </PageContainer>
-    </main>
+    </div>
   );
 };
 
