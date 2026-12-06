@@ -1,8 +1,94 @@
 import { test, expect } from '../fixtures/test-fixtures';
-import { mockSearch } from '../helpers/api-mock';
+import { mockSearch, setupDefaultMocks } from '../helpers/api-mock';
 import { sampleSearchResults } from '../helpers/test-data';
 
 test.describe('Search Functionality', () => {
+  test('loads cleanly with favicon, valid Permissions-Policy, and eager first-row posters', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const policyOrLcpWarnings: string[] = [];
+    const pageErrors: string[] = [];
+
+    page.on('console', (msg) => {
+      const text = msg.text();
+      if (msg.type() === 'error') {
+        consoleErrors.push(text);
+      }
+      if (/permissions-policy|interest-cohort|largest contentful paint/i.test(text)) {
+        policyOrLcpWarnings.push(`[${msg.type()}] ${text}`);
+      }
+    });
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+
+    await setupDefaultMocks(page);
+    const sevenResults = [
+      ...sampleSearchResults,
+      {
+        ...sampleSearchResults[0],
+        id: 680,
+        title: 'Pulp Fiction',
+        year: 1994,
+        posterUrl: 'https://image.tmdb.org/t/p/w342/pulp.jpg',
+      },
+      {
+        ...sampleSearchResults[1],
+        id: 1399,
+        title: 'Game of Thrones',
+        year: 2011,
+        posterUrl: 'https://image.tmdb.org/t/p/w342/got.jpg',
+      },
+      {
+        ...sampleSearchResults[0],
+        id: 155,
+        title: 'The Dark Knight',
+        year: 2008,
+        posterUrl: 'https://image.tmdb.org/t/p/w342/tdk.jpg',
+      },
+    ];
+    await mockSearch(page, sevenResults);
+
+    const response = await page.goto('/');
+    expect(response?.status()).toBe(200);
+
+    const permissionsPolicy = response?.headers()['permissions-policy'];
+    expect(permissionsPolicy).toBe('camera=(), microphone=(), geolocation=()');
+    expect(permissionsPolicy).not.toContain('interest-cohort');
+
+    const cards = page.locator('section[aria-labelledby="results-heading"] ul > li');
+    await expect(cards).toHaveCount(7);
+
+    const loadingAttrs = await cards
+      .locator('img')
+      .evaluateAll((imgs) => imgs.map((img) => img.getAttribute('loading')));
+    expect(loadingAttrs).toEqual(['eager', 'eager', 'eager', 'eager', 'eager', 'lazy', 'lazy']);
+
+    const faviconResponse = await page.request.get('/favicon.ico');
+    expect(faviconResponse.status()).toBe(200);
+    expect((await faviconResponse.body()).byteLength).toBeGreaterThan(0);
+
+    const iconHrefs = await page
+      .locator('head link[rel="icon"]')
+      .evaluateAll((links) =>
+        links
+          .map((link) => link.getAttribute('href'))
+          .filter((href): href is string => Boolean(href))
+      );
+    expect(iconHrefs.length).toBeGreaterThan(0);
+    expect(iconHrefs.some((href) => href.includes('icon.svg'))).toBe(true);
+    for (const href of iconHrefs) {
+      const iconResponse = await page.request.get(href);
+      expect(iconResponse.status()).toBe(200);
+      expect((await iconResponse.body()).byteLength).toBeGreaterThan(0);
+    }
+
+    expect(consoleErrors).toEqual([]);
+    expect(policyOrLcpWarnings).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
   test('shows popular titles in the user country before searching', async ({ homePage }) => {
     await expect(homePage.heroHeading).toHaveText('Where can I stream it in United States?');
     await expect(homePage.resultsHeading).toHaveText('Popular in United States');

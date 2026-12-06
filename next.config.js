@@ -54,7 +54,7 @@ const nextConfig = {
           {
             // Disable browser features that could be misused
             key: 'Permissions-Policy',
-            value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+            value: 'camera=(), microphone=(), geolocation=()',
           },
           {
             // Content Security Policy - defines trusted sources for content
