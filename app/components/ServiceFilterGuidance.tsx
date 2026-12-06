@@ -4,18 +4,23 @@ import React from 'react';
 import ServicesDialog from '@/app/components/ServicesDialog';
 import { Button } from '@/app/components/ui/button';
 import { useActiveCountry } from '@/app/hooks/usePreferences';
+import { cn } from '@/app/utils/cn';
 
 /** Keep the trigger mounted after selection so dialog focus returns to its opener. */
 export default function ServiceFilterGuidance({
   hasServices,
   id,
+  className,
 }: {
   hasServices: boolean;
   id: string;
+  className?: string;
 }) {
   const { country, setCountry } = useActiveCountry();
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+    <div
+      className={cn('flex flex-wrap items-center gap-2 text-sm text-muted-foreground', className)}
+    >
       {!hasServices && <p id={id}>Select your streaming services to use this filter.</p>}
       <ServicesDialog
         country={country}

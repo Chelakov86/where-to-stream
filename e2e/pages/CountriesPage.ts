@@ -9,6 +9,7 @@ export class CountriesPage extends BasePage {
   readonly backLink: Locator;
   readonly filterInput: Locator;
   readonly onMyServicesButton: Locator;
+  readonly filterStatus: Locator;
   readonly countryCards: Locator;
   readonly countryNames: Locator;
   readonly noMatches: Locator;
@@ -19,6 +20,7 @@ export class CountriesPage extends BasePage {
     this.backLink = page.getByRole('link', { name: 'Back to title' });
     this.filterInput = page.getByLabel('Filter countries');
     this.onMyServicesButton = page.getByRole('button', { name: 'On my services' });
+    this.filterStatus = page.getByRole('main').getByRole('status');
     this.countryCards = page.getByRole('main').locator('ul > li');
     this.countryNames = this.countryCards.getByRole('heading', { level: 2 });
     this.noMatches = page.getByText('No countries match those filters.');
