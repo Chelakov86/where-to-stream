@@ -59,6 +59,53 @@ test.describe('My services', () => {
     await expect(homePage.resultsHeading).toHaveText('Popular on your services in United States');
   });
 
+  test('tailors empty state when Only my services hides matches and recovers without dropping other filters', async ({
+    homePage,
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('wts.services', JSON.stringify([8, 337])));
+    await page.route('**/api/search?**', async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      if (params.has('providerIds')) {
+        await route.fulfill({
+          json: { page: 1, totalPages: 1, totalResults: 0, results: [] },
+        });
+        return;
+      }
+      await route.fulfill({
+        json: {
+          page: 1,
+          totalPages: 1,
+          totalResults: 1,
+          results: [{ id: 27205, type: 'movie', title: 'Inception', year: 2010, rating: 8.4 }],
+        },
+      });
+    });
+
+    await homePage.goto('q=Inception&type=movie&mine=1');
+    await expect(homePage.emptyState).toHaveText('No titles found');
+    await expect(homePage.resultsSection).toContainText(
+      'Only my services is active for United States.'
+    );
+    const showAllButton = homePage.resultsSection.getByRole('button', {
+      name: 'Show all services',
+    });
+    const resetButton = homePage.resultsSection.getByRole('button', { name: 'Reset filters' });
+    await expect(showAllButton).toBeVisible();
+    await expect(resetButton).toBeVisible();
+
+    const recoveryRequest = homePage.nextSearchRequest();
+    await showAllButton.click();
+    const recoveryParams = new URL((await recoveryRequest).url()).searchParams;
+    expect(recoveryParams.get('query')).toBe('Inception');
+    expect(recoveryParams.get('type')).toBe('movie');
+    expect(recoveryParams.has('providerIds')).toBe(false);
+    await expect(page).toHaveURL(/q=Inception/);
+    await expect(page).toHaveURL(/type=movie/);
+    await expect(page).not.toHaveURL(/mine=1/);
+    await expect(homePage.titleCards.first()).toContainText('Inception');
+  });
+
   test('shows when a title is included in my services', async ({ homePage, titlePage }) => {
     await homePage.openServices();
     await homePage.toggleService('Netflix');

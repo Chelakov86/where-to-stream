@@ -40,7 +40,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
     {description && (
       <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{description}</p>
     )}
-    {action && <div className="mt-4 flex justify-center">{action}</div>}
+    {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
   </div>
 );
 

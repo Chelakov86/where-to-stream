@@ -415,3 +415,144 @@ describe('SearchView media-type genre scoping', () => {
     expect(latestParams.get('genreIds')).toBe('18');
   });
 });
+
+describe('SearchView Only my services empty state', () => {
+  beforeEach(() => {
+    clearApiResourceCache();
+    localStorage.clear();
+    localStorage.setItem('wts.country', '"DE"');
+    mockSearch = '';
+    replace.mockClear();
+    push.mockClear();
+  });
+
+  it('mentions Only my services and country and offers only Show all services in search mode when no other filters are active', async () => {
+    localStorage.setItem('wts.services', '[8,337]');
+    mockSearch = 'q=Inception&sort=rating&mine=1&country=US';
+    mockFetch({ ok: true, body: { page: 1, totalPages: 1, totalResults: 0, results: [] } });
+    render(<SearchView />);
+
+    expect(await screen.findByText('No titles found')).toBeInTheDocument();
+    expect(screen.getByText(/Only my services is active for United States\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
+    expect(replace).toHaveBeenCalledWith('/?q=Inception&sort=rating&country=US', {
+      scroll: false,
+    });
+  });
+
+  it('mentions Only my services and country and offers only Show all services in browse mode when no other filters are active', async () => {
+    localStorage.setItem('wts.services', '[8]');
+    mockSearch = 'mine=1';
+    mockFetch({ ok: true, body: { page: 1, totalPages: 1, totalResults: 0, results: [] } });
+    render(<SearchView />);
+
+    expect(await screen.findByText('Nothing matched those filters')).toBeInTheDocument();
+    expect(screen.getByText(/Only my services is active for Germany\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
+    expect(replace).toHaveBeenCalledWith('/', { scroll: false });
+  });
+
+  it('offers both Show all services and Reset filters when combined with a media type filter', async () => {
+    localStorage.setItem('wts.services', '[8,337]');
+    mockSearch = 'q=Inception&type=movie&mine=1&country=US';
+    mockFetch({ ok: true, body: { page: 1, totalPages: 1, totalResults: 0, results: [] } });
+    render(<SearchView />);
+
+    expect(await screen.findByText('No titles found')).toBeInTheDocument();
+    expect(screen.getByText(/Only my services is active for United States\./)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
+    expect(replace).toHaveBeenLastCalledWith('/?q=Inception&type=movie&country=US', {
+      scroll: false,
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(replace).toHaveBeenLastCalledWith('/?q=Inception&country=US', { scroll: false });
+  });
+
+  it('offers both Show all services and Reset filters when combined with popover filters', async () => {
+    localStorage.setItem('wts.services', '[8]');
+    mockSearch = 'genre=28&from=2010&rating=7&sort=rating&mine=1&country=GB';
+    mockFetch({ ok: true, body: { page: 1, totalPages: 1, totalResults: 0, results: [] } });
+    render(<SearchView />);
+
+    expect(await screen.findByText('Nothing matched those filters')).toBeInTheDocument();
+    expect(screen.getByText(/Only my services is active for United Kingdom\./)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
+    expect(replace).toHaveBeenLastCalledWith(
+      '/?genre=28&from=2010&rating=7&sort=rating&country=GB',
+      {
+        scroll: false,
+      }
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(replace).toHaveBeenLastCalledWith('/?sort=rating&country=GB', { scroll: false });
+  });
+
+  it('keeps generic empty-state copy and Reset filters for a shared mine=1 URL with zero stored services', async () => {
+    mockSearch = 'q=Inception&mine=1&country=US';
+    mockFetch({ ok: true, body: { page: 1, totalPages: 1, totalResults: 0, results: [] } });
+    render(<SearchView />);
+
+    expect(await screen.findByText('No titles found')).toBeInTheDocument();
+    expect(
+      screen.getByText('Try a different spelling, or loosen the year, rating and genre filters.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all services' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
+  });
+
+  it('preserves truncated empty-state copy and Reset filters when Only my services is active', async () => {
+    localStorage.setItem('wts.services', '[8]');
+    mockSearch = 'q=batman&mine=1';
+    mockFetch({
+      ok: true,
+      body: {
+        page: 1,
+        totalPages: 1,
+        totalResults: 0,
+        results: [],
+        resultsTruncated: true,
+      },
+    });
+    render(<SearchView />);
+
+    expect(await screen.findByText('No matches in the inspected results')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'This search is incomplete. Use a more specific title query to inspect more relevant matches.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all services' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
+  });
+
+  it('preserves upstream-paged empty-state copy and Reset filters when Only my services is active', async () => {
+    localStorage.setItem('wts.services', '[8]');
+    mockSearch = 'q=batman&mine=1&page=2';
+    mockFetch({
+      ok: true,
+      body: {
+        page: 2,
+        totalPages: 3,
+        totalResults: 50,
+        results: [],
+        paginationScope: 'upstream',
+      },
+    });
+    render(<SearchView />);
+
+    expect(await screen.findByText('No matches on this page')).toBeInTheDocument();
+    expect(
+      screen.getByText('Try another page, or loosen the year, rating and genre filters.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all services' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
+  });
+});
