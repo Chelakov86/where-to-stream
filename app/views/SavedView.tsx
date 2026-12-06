@@ -18,7 +18,7 @@ const SavedView: React.FC = () => {
   const { saved, toggleSaved, ready } = useSavedTitles();
 
   return (
-    <main>
+    <div>
       <PageContainer className="pb-20 pt-8">
         <h1 className="font-display text-2xl font-semibold">Saved titles</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -61,7 +61,7 @@ const SavedView: React.FC = () => {
           </ul>
         )}
       </PageContainer>
-    </main>
+    </div>
   );
 };
 

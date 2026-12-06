@@ -5,12 +5,15 @@ import { BasePage } from './BasePage';
  * Page Object Model for the search page and the app header.
  */
 export class HomePage extends BasePage {
-  // Header
+  // Header & skip navigation
+  readonly skipToMainLink: Locator;
   readonly header: Locator;
   readonly savedLink: Locator;
   readonly servicesButton: Locator;
   readonly servicesDialog: Locator;
   readonly countryButton: Locator;
+  readonly countryDialog: Locator;
+  readonly countrySearchInput: Locator;
 
   // Hero and search box
   readonly heroHeading: Locator;
@@ -39,11 +42,16 @@ export class HomePage extends BasePage {
   constructor(page: Page) {
     super(page);
 
+    this.skipToMainLink = page.getByRole('link', { name: 'Skip to main content' });
     this.header = page.getByRole('banner');
     this.savedLink = this.header.getByRole('link', { name: 'Saved titles' });
     this.servicesButton = this.header.getByRole('button', { name: /^My services/ });
     this.servicesDialog = page.getByRole('dialog', { name: 'Your streaming services' });
     this.countryButton = this.header.getByRole('combobox', { name: /^Country:/ });
+    this.countryDialog = page.getByRole('dialog', { name: 'Choose country' });
+    this.countrySearchInput = this.countryDialog.getByRole('combobox', {
+      name: 'Search countries',
+    });
 
     this.heroHeading = page.getByRole('heading', { level: 1 });
     this.searchInput = page.getByRole('combobox', { name: 'Search movies and TV shows' });
@@ -64,7 +72,7 @@ export class HomePage extends BasePage {
 
     this.typeGroup = page.getByRole('group', { name: 'Media type' });
     this.filtersButton = page.getByRole('button', { name: /^Filters/ });
-    this.filtersPopover = page.getByRole('dialog').filter({ hasText: 'Minimum rating' });
+    this.filtersPopover = page.getByRole('dialog', { name: 'Filters' });
     this.onlyMineSwitch = page.getByRole('switch', { name: 'Only my services' });
     this.sortSelect = page.getByRole('combobox', { name: 'Sort results' });
   }
@@ -111,7 +119,7 @@ export class HomePage extends BasePage {
 
   async chooseCountry(name: string): Promise<void> {
     await this.countryButton.click();
-    await this.page.getByPlaceholder('Search countries…').fill(name);
+    await this.countrySearchInput.fill(name);
     await this.page.getByRole('option', { name, exact: true }).click();
   }
 

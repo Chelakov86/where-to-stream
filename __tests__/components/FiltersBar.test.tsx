@@ -128,6 +128,7 @@ describe('FiltersBar', () => {
     expect(trigger).toHaveTextContent('3');
 
     await userEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
     expect(onChange).toHaveBeenCalledWith({
       genreIds: [],
@@ -137,6 +138,77 @@ describe('FiltersBar', () => {
       language: '',
     });
   });
+
+  it.each([
+    {
+      label: 'loaded genres',
+      genres: defaultGenresByType,
+      genresLoading: false,
+      genresError: null,
+      expectedFocus: () => screen.getByRole('button', { name: 'Action' }),
+    },
+    {
+      label: 'loading genres',
+      genres: null,
+      genresLoading: true,
+      genresError: null,
+      expectedFocus: () => screen.getByLabelText('Year from'),
+    },
+    {
+      label: 'empty genres',
+      genres: buildGenresByType([], []),
+      genresLoading: false,
+      genresError: null,
+      expectedFocus: () => screen.getByLabelText('Year from'),
+    },
+    {
+      label: 'genre error',
+      genres: null,
+      genresLoading: false,
+      genresError: 'failed',
+      expectedFocus: () => screen.getByRole('button', { name: 'Retry genres' }),
+    },
+  ])(
+    'keeps focus inside the Filters dialog after keyboard Reset filters ($label) and returns focus on Escape',
+    async ({ genres, genresLoading, genresError, expectedFocus }) => {
+      const Harness = () => {
+        const [state, setState] = useState<SearchPageState>({
+          ...DEFAULT_SEARCH_PAGE_STATE,
+          minRating: 7,
+        });
+        return (
+          <FiltersBar
+            state={state}
+            onReloadGenres={jest.fn()}
+            genres={genres}
+            genresLoading={genresLoading}
+            genresError={genresError}
+            hasServices={false}
+            onChange={(patch) => setState((current) => ({ ...current, ...patch }))}
+          />
+        );
+      };
+      render(<Harness />);
+
+      const trigger = screen.getByRole('button', { name: /Filters/ });
+      await userEvent.click(trigger);
+
+      const dialog = screen.getByRole('dialog', { name: 'Filters' });
+      const resetButton = within(dialog).getByRole('button', { name: 'Reset filters' });
+      resetButton.focus();
+      await userEvent.keyboard('{Enter}');
+
+      expect(
+        within(dialog).queryByRole('button', { name: 'Reset filters' })
+      ).not.toBeInTheDocument();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      expect(expectedFocus()).toHaveFocus();
+
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByRole('dialog', { name: 'Filters' })).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    }
+  );
 });
 
 describe('year drafts', () => {

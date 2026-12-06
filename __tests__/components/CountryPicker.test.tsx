@@ -35,11 +35,21 @@ describe('CountryPicker', () => {
     expect(onChange).toHaveBeenCalledWith('DE');
   });
 
+  it('exposes accessible names for the popover dialog and country search combobox', async () => {
+    render(<CountryPicker country="US" onChange={jest.fn()} />);
+
+    await userEvent.click(screen.getByRole('combobox', { name: /Country: United States/ }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Choose country' });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Search countries' })).toBeInTheDocument();
+  });
+
   it('filters countries by search input', async () => {
     render(<CountryPicker country="US" onChange={jest.fn()} />);
 
     await userEvent.click(screen.getByRole('combobox'));
-    await userEvent.type(screen.getByPlaceholderText('Search countries…'), 'Japan');
+    await userEvent.type(screen.getByRole('combobox', { name: 'Search countries' }), 'Japan');
 
     expect(screen.getByText('Japan')).toBeInTheDocument();
     expect(screen.queryByText('Germany')).not.toBeInTheDocument();

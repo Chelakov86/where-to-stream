@@ -58,7 +58,7 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-md px-4 py-24 text-center">
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
         <RequestError
           failure={failure}
           message={error}
@@ -67,20 +67,20 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
           searchHref={returnTo}
           heading
         />
-      </main>
+      </div>
     );
   }
 
   if (!title) {
     return (
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-10" aria-busy="true">
+      <div className="mx-auto max-w-5xl space-y-4 px-4 py-10" aria-busy="true">
         <span className="sr-only" role="status">
           Loading title
         </span>
         <Skeleton className="h-64 w-full rounded-lg" />
         <Skeleton className="h-8 w-1/2" />
         <Skeleton className="h-40 w-full rounded-lg" />
-      </main>
+      </div>
     );
   }
 
@@ -88,7 +88,7 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
   const runtime = runtimeLabel(title.runtime);
 
   return (
-    <main className="pb-20">
+    <div className="pb-20">
       <article>
         <div className="relative">
           {title.backdropUrl && (
@@ -246,7 +246,7 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
           )}
         </PageContainer>
       </article>
-    </main>
+    </div>
   );
 };
 

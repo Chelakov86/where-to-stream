@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import { Input } from '@/app/components/ui/input';
@@ -42,6 +42,14 @@ const SORT_LABELS: Record<SortOption, string> = {
 
 const RATINGS = [0, 5, 6, 7, 8];
 const POPOVER_EDGE_GAP = 8;
+const FOCUSABLE_SELECTOR = [
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  'a[href]',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ');
 const LANGUAGES = [
   'en',
   'de',
@@ -182,6 +190,8 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
 }) => {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(0);
+  const popoverContentRef = useRef<HTMLDivElement>(null);
+  const resetButtonRef = useRef<HTMLButtonElement>(null);
   const genresReady = genres !== null && !genresLoading && !genresError;
   const visibleGenres = genresReady ? genresForType(genres, state.type) : [];
   const effectiveGenreIds = genresReady
@@ -207,6 +217,27 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
     } else {
       onChange({ type });
     }
+  };
+
+  const handleResetFilters = () => {
+    const popover = popoverContentRef.current;
+    if (popover) {
+      const target = Array.from(popover.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).find(
+        (element) =>
+          element !== resetButtonRef.current &&
+          element.closest('[hidden], [aria-hidden="true"]') === null &&
+          element.getAttribute('aria-disabled') !== 'true'
+      );
+      (target ?? popover).focus();
+    }
+
+    onChange({
+      genreIds: [],
+      yearFrom: undefined,
+      yearTo: undefined,
+      minRating: 0,
+      language: '',
+    });
   };
 
   useLayoutEffect(() => {
@@ -244,7 +275,9 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
           </Button>
         </PopoverTrigger>
         <PopoverContent
+          ref={popoverContentRef}
           align="start"
+          aria-label="Filters"
           collisionPadding={{
             top: headerHeight + POPOVER_EDGE_GAP,
             right: POPOVER_EDGE_GAP,
@@ -347,18 +380,12 @@ const FiltersBar: React.FC<FiltersBarProps> = ({
 
           {activeCount > 0 && (
             <Button
+              ref={resetButtonRef}
+              type="button"
               variant="ghost"
               size="sm"
               className="w-full"
-              onClick={() =>
-                onChange({
-                  genreIds: [],
-                  yearFrom: undefined,
-                  yearTo: undefined,
-                  minRating: 0,
-                  language: '',
-                })
-              }
+              onClick={handleResetFilters}
             >
               <X aria-hidden="true" /> Reset filters
             </Button>
