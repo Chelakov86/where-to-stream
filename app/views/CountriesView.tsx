@@ -16,6 +16,7 @@ import { useApiResource } from '@/app/hooks/useApiResource';
 import { useActiveCountry, useMyServices, usePinnedCountries } from '@/app/hooks/usePreferences';
 import { MediaType, OfferKind, TitleDetails } from '@/app/types';
 import { providersOnMyServices, rankCountries } from '@/app/utils/availability';
+import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { pluralize } from '@/app/utils/format';
 import { safeSearchReturn, titleHref } from '@/app/utils/searchPageState';
 import { cn } from '@/app/utils/cn';
@@ -147,6 +148,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
               <ul className="mt-5 space-y-3">
                 {codes.map((code) => {
                   const entry = title.availability[code];
+                  const countryNameWithArticle = getCountryNameWithArticle(code);
                   const onMyServices = providersOnMyServices(entry, services).length > 0;
                   const isHome = code === country;
                   const isPinned = pinned.includes(code);
@@ -214,7 +216,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
                           <a href={entry.watchLink} target="_blank" rel="noopener noreferrer">
                             <span>
                               View watch options on TMDB
-                              <span className="sr-only"> for {entry.countryName}</span>
+                              <span className="sr-only"> for {countryNameWithArticle}</span>
                             </span>
                             <ArrowUpRight className="size-4" aria-hidden="true" />
                             <span className="sr-only"> (opens in a new tab)</span>
@@ -222,7 +224,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
                         </Button>
                       ) : (
                         <p className="mt-4 text-sm text-muted-foreground">
-                          Watch options link unavailable for {entry.countryName}.
+                          Watch options link unavailable for {countryNameWithArticle}.
                         </p>
                       )}
                     </li>

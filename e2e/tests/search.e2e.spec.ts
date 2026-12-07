@@ -90,8 +90,8 @@ test.describe('Search Functionality', () => {
   });
 
   test('shows popular titles in the user country before searching', async ({ homePage }) => {
-    await expect(homePage.heroHeading).toHaveText('Where can I stream it in United States?');
-    await expect(homePage.resultsHeading).toHaveText('Popular in United States');
+    await expect(homePage.heroHeading).toHaveText('Where can I stream it in the United States?');
+    await expect(homePage.resultsHeading).toHaveText('Popular in the United States');
     await homePage.waitForResults();
     await expect(homePage.titleCards).toHaveCount(sampleSearchResults.length);
   });
@@ -147,7 +147,7 @@ test.describe('Search Functionality', () => {
     await homePage.search('Fight Club');
     await homePage.clearSearchButton.click();
 
-    await expect(homePage.resultsHeading).toHaveText('Popular in United States');
+    await expect(homePage.resultsHeading).toHaveText('Popular in the United States');
     expect(new URL(page.url()).searchParams.has('q')).toBe(false);
   });
 

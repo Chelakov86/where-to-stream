@@ -427,6 +427,48 @@ export function getCountryName(code: string): string {
   return COUNTRY_NAMES[code] || code;
 }
 
+// English article usage depends on the specific name, including for island groups.
+const COUNTRY_CODES_WITH_ARTICLE = new Set([
+  'AE',
+  'AX',
+  'BQ',
+  'BS',
+  'CC',
+  'CD',
+  'CF',
+  'CG',
+  'CK',
+  'CZ',
+  'DO',
+  'FK',
+  'FO',
+  'GB',
+  'GM',
+  'IM',
+  'IO',
+  'KM',
+  'KY',
+  'MH',
+  'MP',
+  'MV',
+  'NL',
+  'PH',
+  'SB',
+  'SC',
+  'TC',
+  'TF',
+  'UM',
+  'US',
+  'VG',
+  'VI',
+]);
+
+/** Returns the English country name for use within a sentence. */
+export function getCountryNameWithArticle(code: string): string {
+  const name = getCountryName(code);
+  return COUNTRY_CODES_WITH_ARTICLE.has(code) ? `the ${name}` : name;
+}
+
 /**
  * Returns the URL for the flag image of a given country code.
  * Uses flagcdn.com for high-quality flag images.

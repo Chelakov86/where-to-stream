@@ -19,7 +19,7 @@ import CountryPicker from '@/app/components/CountryPicker';
 import { Skeleton } from '@/app/components/Skeleton';
 import { useMyServices } from '@/app/hooks/usePreferences';
 import { useProviders } from '@/app/hooks/useProviders';
-import { getCountryName } from '@/app/utils/countries';
+import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { cn } from '@/app/utils/cn';
 
 const INITIAL_VISIBLE_SERVICES = 36;
@@ -112,8 +112,8 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
         <DialogHeader className="pr-10">
           <DialogTitle className="font-display">Your streaming services</DialogTitle>
           <DialogDescription>
-            Pick what you already pay for in {getCountryName(country)}. Titles you can watch right
-            now get highlighted, and you can filter results down to just those.
+            Pick what you already pay for in {getCountryNameWithArticle(country)}. Titles you can
+            watch right now get highlighted, and you can filter results down to just those.
           </DialogDescription>
         </DialogHeader>
 
@@ -206,8 +206,8 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
           </p>
         ) : providers.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground" role="status">
-            No streaming services are listed in {getCountryName(country)}. Try changing the country
-            above. Your selected services are kept.
+            No streaming services are listed in {getCountryNameWithArticle(country)}. Try changing
+            the country above. Your selected services are kept.
           </p>
         ) : (
           <>

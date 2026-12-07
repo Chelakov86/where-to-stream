@@ -23,7 +23,7 @@ test.describe('Title page', () => {
   test('shows where to watch in the user country', async ({ titlePage }) => {
     await titlePage.gotoTitle('movie', 550);
 
-    await expect(titlePage.availabilityHeading).toHaveText('Where to watch in United States');
+    await expect(titlePage.availabilityHeading).toHaveText('Where to watch in the United States');
     await expect(titlePage.verdict).toContainText('Free to watch');
     await expect(titlePage.availability).toContainText('Stream with a subscription');
     await expect(titlePage.provider('Netflix')).toBeVisible();
@@ -69,7 +69,7 @@ test.describe('Title page', () => {
     await titlePage.gotoTitle('movie', 550);
     await titlePage.backLink.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Where can I stream it in United States?'
+      'Where can I stream it in the United States?'
     );
   });
 });
@@ -180,7 +180,7 @@ test.describe('Country comparison', () => {
     }
 
     const tmdbLink = countriesPage.card('United States').getByRole('link', {
-      name: 'View watch options on TMDB for United States (opens in a new tab)',
+      name: 'View watch options on TMDB for the United States (opens in a new tab)',
     });
     await expect(tmdbLink.getByText('(opens in a new tab)')).toHaveClass(/sr-only/);
   });

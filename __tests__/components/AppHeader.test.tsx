@@ -109,7 +109,7 @@ describe('AppHeader', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /My services/ }));
     expect(
-      await screen.findByText(/No streaming services are listed in United Kingdom/)
+      await screen.findByText(/No streaming services are listed in the United Kingdom/)
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('combobox', { name: /Change country/ }));
     await userEvent.click(screen.getByRole('option', { name: 'Germany' }));

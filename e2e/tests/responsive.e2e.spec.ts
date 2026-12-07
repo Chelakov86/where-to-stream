@@ -13,7 +13,7 @@ test.describe('Compact header with selected services', () => {
   test.use({ hasTouch: true });
 
   const routes = [
-    { path: '/', heading: 'Where can I stream it in United States?' },
+    { path: '/', heading: 'Where can I stream it in the United States?' },
     { path: '/title/movie/550', heading: 'Fight Club' },
     { path: '/title/movie/550/countries', heading: 'Fight Club: availability by country' },
     { path: '/saved', heading: 'Saved titles' },
@@ -138,7 +138,9 @@ test.describe('Responsive Design', () => {
       countriesPage.card('Germany').getByRole('link', { name: /View watch options on TMDB/ })
     ).toHaveAttribute('href', deLink);
     const uk = countriesPage.card('United Kingdom');
-    await expect(uk.getByText('Watch options link unavailable for United Kingdom.')).toBeVisible();
+    await expect(
+      uk.getByText('Watch options link unavailable for the United Kingdom.')
+    ).toBeVisible();
     await expect(uk.getByRole('link')).toHaveCount(0);
     await expect(uk).toContainText('Netflix');
 
@@ -152,7 +154,7 @@ test.describe('Responsive Design', () => {
     await countriesPage.filterInput.fill('United');
     await countriesPage.onMyServicesButton.click();
     const link = page.getByRole('link', {
-      name: 'View watch options on TMDB for United States (opens in a new tab)',
+      name: 'View watch options on TMDB for the United States (opens in a new tab)',
     });
     await expect(link).toHaveAttribute('href', usLink);
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -311,7 +313,7 @@ test.describe('Responsive Design', () => {
     }
     const dialog = homePage.servicesDialog;
     await expect(dialog.getByRole('status')).toContainText(
-      'No streaming services are listed in United Kingdom'
+      'No streaming services are listed in the United Kingdom'
     );
     await expect(dialog.getByRole('status', { name: 'Loading providers' })).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Close', exact: true }).click();

@@ -6,7 +6,7 @@ import { Button } from '@/app/components/ui/button';
 import CountryFlag from '@/app/components/CountryFlag';
 import { OfferKind, ProviderRef, TitleDetails } from '@/app/types';
 import { VerdictStatus, verdictFor } from '@/app/utils/availability';
-import { getCountryName } from '@/app/utils/countries';
+import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { pluralize } from '@/app/utils/format';
 import { cn } from '@/app/utils/cn';
 
@@ -101,7 +101,7 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
           id="availability-heading"
           className="flex items-center gap-2 font-display text-lg font-semibold"
         >
-          Where to watch in {getCountryName(country)}
+          Where to watch in {getCountryNameWithArticle(country)}
           <CountryFlag code={country} />
         </h2>
         {countryCount > 0 && (
