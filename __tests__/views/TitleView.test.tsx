@@ -104,4 +104,28 @@ describe('return navigation', () => {
       '/?q=dune&page=3&country=DE'
     );
   });
+
+  it.each([true, false])(
+    'labels the return link Back to saved when returning to /saved (success=%s)',
+    async (ok) => {
+      mockParams = new URLSearchParams({ returnTo: '/saved?country=DE' });
+      mockFetch({ ok, status: ok ? 200 : 500, body: mockMovie });
+      render(<TitleView type="movie" id={550} />);
+      expect(
+        await screen.findByRole('heading', {
+          name: ok ? 'Fight Club' : 'The service is temporarily unavailable',
+        })
+      ).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'Back to saved' })).toHaveAttribute(
+        'href',
+        '/saved?country=DE'
+      );
+      if (ok) {
+        expect(screen.getByRole('link', { name: /^Compare/ })).toHaveAttribute(
+          'href',
+          expect.stringContaining('returnTo=%2Fsaved%3Fcountry%3DDE')
+        );
+      }
+    }
+  );
 });

@@ -154,15 +154,27 @@ export function titleHref(
   return `/title/${type}/${id}?${params}`;
 }
 
-/** Only root-relative search locations may be used as return destinations. */
+/** Only root-relative search and saved-list locations may be used as return destinations. */
 export function safeSearchReturn(value: string | null | undefined): string {
-  if (!value || !/^\/(?:\?|$)/.test(value) || /[\\\u0000-\u0020]/.test(value)) return '/';
+  if (!value || !/^\/(?:saved)?(?:\?|$)/.test(value) || /[\\\u0000-\u0020]/.test(value)) return '/';
   try {
     decodeURIComponent(value); // Reject malformed percent encoding.
     const url = new URL(value, 'https://search.internal');
-    if (url.origin !== 'https://search.internal' || url.pathname !== '/' || url.hash) return '/';
-    return `/${url.search}`;
+    if (
+      url.origin !== 'https://search.internal' ||
+      (url.pathname !== '/' && url.pathname !== '/saved') ||
+      url.hash
+    ) {
+      return '/';
+    }
+    return `${url.pathname}${url.search}`;
   } catch {
     return '/';
   }
+}
+
+/** Return-link label matching a sanitized return destination. */
+export function returnLabel(href: string | null | undefined): string {
+  const safe = safeSearchReturn(href);
+  return safe === '/saved' || safe.startsWith('/saved?') ? 'Back to saved' : 'Back to search';
 }

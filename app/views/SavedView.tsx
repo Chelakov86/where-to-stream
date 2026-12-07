@@ -16,6 +16,7 @@ import { useActiveCountry, useSavedTitles } from '@/app/hooks/usePreferences';
 const SavedView: React.FC = () => {
   const { country } = useActiveCountry();
   const { saved, toggleSaved, ready } = useSavedTitles();
+  const returnTo = `/saved?country=${country}`;
 
   return (
     <div>
@@ -45,7 +46,7 @@ const SavedView: React.FC = () => {
           <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {saved.map((title, index) => (
               <li key={`${title.type}-${title.id}`} className="relative">
-                <TitleCard title={title} country={country} eager={index < 5} />
+                <TitleCard title={title} country={country} returnTo={returnTo} eager={index < 5} />
                 <Button
                   type="button"
                   variant="outline"

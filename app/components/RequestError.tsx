@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/app/components/ui/button';
 import { ClientRequestError, FAILURE_COPY } from '@/app/utils/clientErrors';
+import { returnLabel } from '@/app/utils/searchPageState';
 
 interface RequestErrorProps {
   failure: ClientRequestError | null;
@@ -57,7 +58,7 @@ export default function RequestError({
         )}
         {(heading || notFound) && (
           <Button variant="outline" asChild>
-            <Link href={searchHref}>Back to search</Link>
+            <Link href={searchHref}>{returnLabel(searchHref)}</Link>
           </Button>
         )}
       </div>

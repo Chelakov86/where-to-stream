@@ -8,8 +8,9 @@ import { Button } from '@/app/components/ui/button';
 import CountryPicker from '@/app/components/CountryPicker';
 import PageContainer from '@/app/components/PageContainer';
 import ServicesDialog from '@/app/components/ServicesDialog';
-import { useActiveCountry } from '@/app/hooks/usePreferences';
+import { useActiveCountry, useSavedTitles } from '@/app/hooks/usePreferences';
 import { cn } from '@/app/utils/cn';
+import { isCountryCode } from '@/app/utils/preferences';
 
 /**
  * Sticky app header: logo, saved titles, streaming services and country picker.
@@ -19,6 +20,11 @@ const AppHeader: React.FC = () => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { country, setCountry } = useActiveCountry();
+  const { saved } = useSavedTitles();
+  const rawCountry = searchParams?.get('country')?.toUpperCase();
+  const explicitCountry = isCountryCode(rawCountry) ? rawCountry : null;
+  const logoHref = explicitCountry ? `/?country=${explicitCountry}` : '/';
+  const savedLabel = saved.length > 0 ? `Saved titles (${saved.length} saved)` : 'Saved titles';
 
   const changeCountry = (code: string) => {
     setCountry(code);
@@ -39,13 +45,13 @@ const AppHeader: React.FC = () => {
     >
       <PageContainer className="flex h-16 items-center gap-2">
         <Link
-          href="/"
+          href={logoHref}
           className="mr-auto flex items-center gap-2.5 rounded-lg font-display text-lg font-semibold"
         >
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Clapperboard className="size-5" aria-hidden="true" />
           </span>
-          <span className="sr-only min-[440px]:not-sr-only">
+          <span className="sr-only min-[480px]:not-sr-only">
             Where<span className="text-primary">To</span>Stream
           </span>
         </Link>
@@ -53,16 +59,24 @@ const AppHeader: React.FC = () => {
         <div className="flex shrink-0 items-center gap-2">
           <Button
             variant="outline"
-            size="icon"
+            size={saved.length > 0 ? 'default' : 'icon'}
             asChild
-            className={cn(onSavedPage && 'border-primary/40 text-primary')}
+            className={cn(
+              saved.length > 0 && 'gap-1.5 px-2.5 sm:px-3',
+              onSavedPage && 'border-primary/40 text-primary'
+            )}
           >
             <Link
               href={`/saved?country=${country}`}
-              aria-label="Saved titles"
+              aria-label={savedLabel}
               aria-current={onSavedPage ? 'page' : undefined}
             >
               <Bookmark aria-hidden="true" />
+              {saved.length > 0 && (
+                <span className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">
+                  {saved.length}
+                </span>
+              )}
             </Link>
           </Button>
           <ServicesDialog country={country} onCountryChange={changeCountry} />
