@@ -41,6 +41,9 @@ test.describe('Accessibility', () => {
 
   test('traps the services dialog and returns focus on close', async ({ homePage, page }) => {
     await homePage.openServices();
+    await expect(
+      homePage.servicesDialog.getByRole('searchbox', { name: 'Search services' })
+    ).toBeFocused();
     await expect(homePage.servicesDialog).toHaveAccessibleDescription(
       /Pick what you already pay for/
     );

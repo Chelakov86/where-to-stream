@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, ChevronsUpDown, Globe } from 'lucide-react';
+import { Check, ChevronsUpDown } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import {
   Command,
@@ -14,15 +14,15 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
 import CountryFlag from '@/app/components/CountryFlag';
 import { usePinnedCountries } from '@/app/hooks/usePreferences';
-import { COUNTRY_NAMES, getCountryName } from '@/app/utils/countries';
+import { TMDB_WATCH_REGIONS, TMDB_WATCH_REGION_SET, getCountryName } from '@/app/utils/countries';
 
 interface CountryPickerProps {
   country: string;
   onChange: (code: string) => void;
 }
 
-const ALL_COUNTRIES = Object.keys(COUNTRY_NAMES).sort((a, b) =>
-  COUNTRY_NAMES[a].localeCompare(COUNTRY_NAMES[b])
+const SUPPORTED_COUNTRIES = [...TMDB_WATCH_REGIONS].sort((a, b) =>
+  getCountryName(a).localeCompare(getCountryName(b))
 );
 
 /**
@@ -32,7 +32,15 @@ const CountryPicker: React.FC<CountryPickerProps> = ({ country, onChange }) => {
   const [open, setOpen] = useState(false);
   const { pinned } = usePinnedCountries();
 
-  const rest = useMemo(() => ALL_COUNTRIES.filter((code) => !pinned.includes(code)), [pinned]);
+  const rest = useMemo(() => {
+    const pinnedSet = new Set(pinned);
+    const list = SUPPORTED_COUNTRIES.filter((code) => !pinnedSet.has(code));
+    if (country && !pinnedSet.has(country) && !TMDB_WATCH_REGION_SET.has(country)) {
+      list.push(country);
+      list.sort((a, b) => getCountryName(a).localeCompare(getCountryName(b)));
+    }
+    return list;
+  }, [pinned, country]);
 
   const renderItem = (code: string) => (
     <CommandItem
@@ -57,9 +65,10 @@ const CountryPicker: React.FC<CountryPickerProps> = ({ country, onChange }) => {
           role="combobox"
           aria-expanded={open}
           aria-label={`Country: ${getCountryName(country)}. Change country`}
+          className="gap-1.5 px-3 md:gap-2 md:px-4"
         >
-          <Globe className="text-primary md:hidden" aria-hidden="true" />
-          <CountryFlag code={country} className="hidden md:block" />
+          <CountryFlag code={country} />
+          <span className="text-xs font-semibold md:hidden">{country}</span>
           <span className="hidden max-w-32 truncate md:inline">{getCountryName(country)}</span>
           <ChevronsUpDown className="hidden opacity-60 md:block" aria-hidden="true" />
         </Button>

@@ -22,6 +22,8 @@ import { useProviders } from '@/app/hooks/useProviders';
 import { getCountryName } from '@/app/utils/countries';
 import { cn } from '@/app/utils/cn';
 
+const INITIAL_VISIBLE_SERVICES = 36;
+
 interface ServicesDialogProps {
   trigger?: React.ReactElement;
   country: string;
@@ -38,10 +40,24 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
   const { providers, isLoading, error } = useProviders(open ? country : undefined);
 
   const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const [knownProviders, setKnownProviders] = useState<Record<number, WatchProvider>>({});
   const searchRef = useRef<HTMLInputElement>(null);
+  const firstRevealedRef = useRef<HTMLButtonElement>(null);
+  const focusRevealedRef = useRef(false);
   const searchId = useId();
   const selectedId = useId();
+
+  useEffect(() => {
+    setShowAll(false);
+    focusRevealedRef.current = false;
+  }, [country]);
+
+  useEffect(() => {
+    if (!showAll || !focusRevealedRef.current) return;
+    focusRevealedRef.current = false;
+    firstRevealedRef.current?.focus();
+  }, [showAll]);
 
   // Keep catalogue details through country changes and closing/reopening the dialog.
   // Older ID-only preferences remain usable even before we encounter their provider.
@@ -54,16 +70,23 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
   }, [providers]);
 
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const matches = providers.filter((provider) =>
-    provider.name.toLocaleLowerCase().includes(normalizedQuery)
-  );
+  const isSearching = normalizedQuery.length > 0;
+  const matches = isSearching
+    ? providers.filter((provider) => provider.name.toLocaleLowerCase().includes(normalizedQuery))
+    : providers;
+  const isCollapsed = !isSearching && !showAll && matches.length > INITIAL_VISIBLE_SERVICES;
+  const visibleProviders = isCollapsed ? matches.slice(0, INITIAL_VISIBLE_SERVICES) : matches;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
         setOpen(nextOpen);
-        if (!nextOpen) setQuery('');
+        if (!nextOpen) {
+          setQuery('');
+          setShowAll(false);
+          focusRevealedRef.current = false;
+        }
       }}
     >
       <DialogTrigger asChild>
@@ -79,7 +102,13 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          searchRef.current?.focus();
+        }}
+      >
         <DialogHeader className="pr-10">
           <DialogTitle className="font-display">Your streaming services</DialogTitle>
           <DialogDescription>
@@ -185,17 +214,20 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
             <p role="status" className="text-sm text-muted-foreground">
               {matches.length === 0
                 ? 'No services match your search. Try another name.'
-                : `${matches.length} of ${providers.length} services`}
+                : isCollapsed
+                  ? `Showing ${visibleProviders.length} of ${providers.length} services`
+                  : `${matches.length} of ${providers.length} services`}
             </p>
             <ul
               aria-label="Available services"
               className="-mx-1 grid max-h-[35dvh] grid-cols-2 gap-2 overflow-y-auto px-1 sm:grid-cols-3"
             >
-              {matches.map((provider) => {
+              {visibleProviders.map((provider, index) => {
                 const active = services.includes(provider.id);
                 return (
                   <li key={provider.id}>
                     <Button
+                      ref={index === INITIAL_VISIBLE_SERVICES ? firstRevealedRef : undefined}
                       type="button"
                       variant="outline"
                       aria-pressed={active}
@@ -225,6 +257,21 @@ const ServicesDialog: React.FC<ServicesDialogProps> = ({ country, onCountryChang
                 );
               })}
             </ul>
+            {isCollapsed && (
+              <div className="flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    focusRevealedRef.current = true;
+                    setShowAll(true);
+                  }}
+                >
+                  Show all {providers.length} services
+                </Button>
+              </div>
+            )}
           </>
         )}
       </DialogContent>

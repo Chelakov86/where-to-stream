@@ -45,6 +45,8 @@ test.describe('Compact header with selected services', () => {
           await expect(countryButton).toHaveAccessibleName(
             'Country: United States. Change country'
           );
+          await expect(countryButton.locator('img')).toBeVisible();
+          await expect(countryButton.getByText('US', { exact: true })).toBeVisible();
 
           const dimensions = await page.evaluate(() => ({
             viewport: window.innerWidth,
@@ -197,7 +199,15 @@ test.describe('Responsive Design', () => {
     await homePage.openServices();
     const dialog = homePage.servicesDialog;
     const search = dialog.getByRole('searchbox', { name: 'Search services' });
+    const servicesList = dialog.getByRole('list', { name: 'Available services' });
+    if (!isMobile) await expect(search).toBeFocused();
+    await expect(dialog.getByRole('status')).toHaveText('Showing 36 of 80 services');
+    await expect(servicesList.getByRole('button')).toHaveCount(36);
+    const showAllButton = dialog.getByRole('button', { name: 'Show all 80 services' });
+    if (isMobile) await showAllButton.tap();
+    else await showAllButton.click();
     await expect(dialog.getByRole('status')).toHaveText('80 of 80 services');
+    await expect(servicesList.getByRole('button')).toHaveCount(80);
     // Reach the end through the actual scroll container, including with touch input.
     const last = dialog.getByRole('button', { name: 'Service 80', exact: true });
     await last.scrollIntoViewIfNeeded();
@@ -208,9 +218,7 @@ test.describe('Responsive Design', () => {
     }
     await search.fill('SERVICE 61');
     const sixtyFirst = dialog.getByRole('button', { name: 'Service 61', exact: true });
-    await expect(
-      dialog.getByRole('list', { name: 'Available services' }).getByRole('button')
-    ).toHaveCount(1);
+    await expect(servicesList.getByRole('button')).toHaveCount(1);
     if (isMobile) await sixtyFirst.tap();
     else {
       await search.press('Tab');
