@@ -3,6 +3,7 @@ import {
   activeFilterCount,
   effectiveSort,
   parseSearchPageState,
+  returnLabel,
   serializeSearchPageState,
   titleHref,
   safeSearchReturn,
@@ -113,12 +114,22 @@ describe('titleHref', () => {
 describe('search return locations', () => {
   it.each([
     'https://evil.test',
+    'https://evil.test/saved',
     '//evil.test',
-    '/saved',
+    '//saved',
+    '/other',
+    '/saved/',
+    '/saved2',
+    '/title/movie/550',
     '/\\evil.test',
+    '/\\saved',
     '/?q=%zz',
+    '/saved?country=%zz',
     '/#evil',
+    '/saved#evil',
+    '/saved?country=DE#evil',
     '/?q=x\n',
+    '/saved?country=DE\n',
   ])('rejects %s', (value) => {
     expect(safeSearchReturn(value)).toBe('/');
   });
@@ -129,5 +140,24 @@ describe('search return locations', () => {
     expect(new URL(href, 'https://app.test').searchParams.get('returnTo')).toBe(target);
     expect(safeSearchReturn(target)).toBe(target);
     expect(safeSearchReturn(null)).toBe('/');
+  });
+
+  it('accepts /saved with or without a query string', () => {
+    expect(safeSearchReturn('/saved')).toBe('/saved');
+    expect(safeSearchReturn('/saved?country=DE')).toBe('/saved?country=DE');
+    const href = titleHref('movie', 550, 'DE', '/saved?country=DE');
+    expect(new URL(href, 'https://app.test').searchParams.get('returnTo')).toBe(
+      '/saved?country=DE'
+    );
+  });
+
+  it('derives the return link label from the sanitized destination', () => {
+    expect(returnLabel('/saved')).toBe('Back to saved');
+    expect(returnLabel('/saved?country=DE')).toBe('Back to saved');
+    expect(returnLabel('/')).toBe('Back to search');
+    expect(returnLabel('/?q=dune&country=DE')).toBe('Back to search');
+    expect(returnLabel('/saved-other')).toBe('Back to search');
+    expect(returnLabel('https://evil.test/saved')).toBe('Back to search');
+    expect(returnLabel(null)).toBe('Back to search');
   });
 });

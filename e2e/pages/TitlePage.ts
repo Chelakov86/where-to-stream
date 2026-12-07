@@ -20,7 +20,7 @@ export class TitlePage extends BasePage {
   constructor(page: Page) {
     super(page);
     this.heading = page.getByRole('heading', { level: 1 });
-    this.backLink = page.getByRole('link', { name: 'Back to search' });
+    this.backLink = page.getByRole('link', { name: /^Back to (search|saved)$/ });
     this.saveButton = page.getByRole('button', { name: /^(Save title|Saved)$/ });
     this.trailerLink = page.getByRole('link', { name: 'Watch trailer (opens in a new tab)' });
     this.availability = page.locator('section[aria-labelledby="availability-heading"]');

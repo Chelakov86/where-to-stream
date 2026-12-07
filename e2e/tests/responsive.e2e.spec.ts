@@ -22,14 +22,26 @@ test.describe('Compact header with selected services', () => {
   for (const width of [360, 375]) {
     for (const count of [2, 12]) {
       for (const { path, heading } of routes) {
-        test(`${path} fits at ${width}px with ${count} services`, async ({ page }) => {
+        test(`${path} fits at ${width}px with ${count} services and ${count} saved titles`, async ({
+          page,
+        }) => {
           await page.setViewportSize({ width, height: 667 });
           await page.addInitScript(
-            (ids) => {
+            ({ ids, saved }) => {
               localStorage.setItem('wts.country', JSON.stringify('US'));
               localStorage.setItem('wts.services', JSON.stringify(ids));
+              localStorage.setItem('wts.saved', JSON.stringify(saved));
             },
-            Array.from({ length: count }, (_, index) => index + 1)
+            {
+              ids: Array.from({ length: count }, (_, index) => index + 1),
+              saved: Array.from({ length: count }, (_, index) => ({
+                id: 550 + index,
+                type: 'movie',
+                title: `Saved Title ${index + 1}`,
+                year: 1999,
+                addedAt: index + 1,
+              })),
+            }
           );
           await setupDefaultMocks(page);
           await page.goto(path);
@@ -40,6 +52,8 @@ test.describe('Compact header with selected services', () => {
             page
           );
           await expect(header.getByRole('link', { name: /^Where\s*To\s*Stream$/ })).toBeVisible();
+          await expect(savedLink).toHaveAccessibleName(`Saved titles (${count} saved)`);
+          await expect(savedLink.getByText(String(count), { exact: true })).toBeVisible();
           await expect(servicesButton).toHaveAccessibleName(`My services (${count} selected)`);
           await expect(servicesButton.getByText(String(count), { exact: true })).toBeVisible();
           await expect(countryButton).toHaveAccessibleName(
@@ -59,7 +73,7 @@ test.describe('Compact header with selected services', () => {
 
           let previousRight = 0;
           for (const [action, minWidth] of [
-            [savedLink, 40],
+            [savedLink, 56],
             [servicesButton, 78],
             [countryButton, 50],
           ] as const) {

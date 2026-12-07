@@ -25,17 +25,49 @@ describe('AppHeader', () => {
     }) as unknown as typeof fetch;
   });
 
-  it('links the logo back to the search page', () => {
+  it('links the logo back to the search page when no explicit country param is present', () => {
     render(<AppHeader />);
     expect(screen.getByRole('link', { name: 'Where To Stream' })).toHaveAttribute('href', '/');
   });
 
-  it('links to the saved titles page with the active country', () => {
+  it('preserves a valid explicit ?country= URL parameter on the logo link', () => {
+    mockPathname = '/saved';
+    mockSearch = 'country=gb&extra=1';
     render(<AppHeader />);
-    expect(screen.getByRole('link', { name: 'Saved titles' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Where To Stream' })).toHaveAttribute(
       'href',
-      '/saved?country=DE'
+      '/?country=GB'
     );
+  });
+
+  it('ignores an invalid ?country= URL parameter on the logo link', () => {
+    mockPathname = '/saved';
+    mockSearch = 'country=XX';
+    render(<AppHeader />);
+    expect(screen.getByRole('link', { name: 'Where To Stream' })).toHaveAttribute('href', '/');
+  });
+
+  it('links to the saved titles page with the active country and no badge when empty', () => {
+    render(<AppHeader />);
+    const savedLink = screen.getByRole('link', { name: 'Saved titles' });
+    expect(savedLink).toHaveAttribute('href', '/saved?country=DE');
+    expect(savedLink).toHaveTextContent('');
+  });
+
+  it('displays a saved count badge and updated accessible name when titles are saved', () => {
+    localStorage.setItem(
+      'wts.saved',
+      JSON.stringify([
+        { id: 550, type: 'movie', title: 'Fight Club', year: 1999, addedAt: 1 },
+        { id: 1399, type: 'tv', title: 'Game of Thrones', year: 2011, addedAt: 2 },
+      ])
+    );
+    mockPathname = '/saved';
+    render(<AppHeader />);
+    const savedLink = screen.getByRole('link', { name: 'Saved titles (2 saved)' });
+    expect(savedLink).toHaveAttribute('href', '/saved?country=DE');
+    expect(savedLink).toHaveAttribute('aria-current', 'page');
+    expect(savedLink).toHaveTextContent('2');
   });
 
   it('marks the saved link as the current page when already on /saved', () => {

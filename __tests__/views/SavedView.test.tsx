@@ -29,6 +29,10 @@ describe('SavedView', () => {
 
     expect(await screen.findByText('Fight Club')).toBeInTheDocument();
     expect(screen.getByText('Game of Thrones')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Fight Club/ })).toHaveAttribute(
+      'href',
+      '/title/movie/550?country=US&returnTo=%2Fsaved%3Fcountry%3DUS'
+    );
     expect(screen.queryByText('Nothing saved yet')).not.toBeInTheDocument();
   });
 

@@ -8,6 +8,7 @@ export class HomePage extends BasePage {
   // Header & skip navigation
   readonly skipToMainLink: Locator;
   readonly header: Locator;
+  readonly logoLink: Locator;
   readonly savedLink: Locator;
   readonly servicesButton: Locator;
   readonly servicesDialog: Locator;
@@ -19,6 +20,7 @@ export class HomePage extends BasePage {
   readonly heroHeading: Locator;
   readonly searchInput: Locator;
   readonly clearSearchButton: Locator;
+  readonly clearHistoryButton: Locator;
   readonly suggestionList: Locator;
   readonly suggestions: Locator;
 
@@ -44,7 +46,8 @@ export class HomePage extends BasePage {
 
     this.skipToMainLink = page.getByRole('link', { name: 'Skip to main content' });
     this.header = page.getByRole('banner');
-    this.savedLink = this.header.getByRole('link', { name: 'Saved titles' });
+    this.logoLink = this.header.getByRole('link', { name: /^Where\s*To\s*Stream$/ });
+    this.savedLink = this.header.getByRole('link', { name: /^Saved titles/ });
     this.servicesButton = this.header.getByRole('button', { name: /^My services/ });
     this.servicesDialog = page.getByRole('dialog', { name: 'Your streaming services' });
     this.countryButton = this.header.getByRole('combobox', { name: /^Country:/ });
@@ -56,6 +59,7 @@ export class HomePage extends BasePage {
     this.heroHeading = page.getByRole('heading', { level: 1 });
     this.searchInput = page.getByRole('combobox', { name: 'Search movies and TV shows' });
     this.clearSearchButton = page.getByRole('button', { name: 'Clear search' });
+    this.clearHistoryButton = page.getByRole('button', { name: 'Clear recently viewed' });
     this.suggestionList = page.locator('#search-suggestions');
     this.suggestions = this.suggestionList.getByRole('option');
 

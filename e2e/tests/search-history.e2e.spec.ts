@@ -38,4 +38,31 @@ test.describe('Recently viewed titles', () => {
     await homePage.suggestions.nth(1).click();
     await expect(page).toHaveURL(/\/title\/movie\/550\?country=US(?:&|$)/);
   });
+
+  test('clears recently viewed titles from the search box', async ({
+    homePage,
+    titlePage,
+    page,
+  }) => {
+    await titlePage.gotoTitle('movie', 550);
+    await expect(titlePage.heading).toHaveText('Fight Club');
+
+    await homePage.goto();
+    await homePage.searchInput.click();
+    await expect(page.getByRole('listbox', { name: 'Recently viewed titles' })).toBeVisible();
+    await expect(homePage.suggestions).toHaveCount(1);
+    await expect(homePage.clearHistoryButton).toBeVisible();
+
+    await homePage.clearHistoryButton.click();
+
+    await expect(homePage.searchInput).toBeFocused();
+    await expect(homePage.searchInput).toHaveAttribute('aria-expanded', 'false');
+    await expect(homePage.suggestions).toHaveCount(0);
+    await expect(homePage.clearHistoryButton).toBeHidden();
+
+    await page.reload();
+    await homePage.searchInput.click();
+    await expect(homePage.suggestions).toHaveCount(0);
+    await expect(homePage.searchInput).toHaveAttribute('aria-expanded', 'false');
+  });
 });

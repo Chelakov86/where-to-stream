@@ -194,6 +194,22 @@ test.describe('Country', () => {
     await expect(homePage.resultsHeading).toHaveText('Popular in Canada');
   });
 
+  test('preserves an explicit ?country= URL parameter when clicking the header logo', async ({
+    homePage,
+    page,
+  }) => {
+    await page.goto('/saved?country=DE');
+    await expect(homePage.logoLink).toHaveAttribute('href', '/?country=DE');
+    await homePage.logoLink.click();
+    await expect(page).toHaveURL(/\/\?country=DE$/);
+    await expect(homePage.resultsHeading).toHaveText('Popular in Germany');
+
+    await page.goto('/saved');
+    await expect(homePage.logoLink).toHaveAttribute('href', '/');
+    await homePage.logoLink.click();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test('curates country picker to supported streaming regions while keeping an active out-of-set URL country', async ({
     homePage,
     page,

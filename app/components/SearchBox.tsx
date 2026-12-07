@@ -44,11 +44,12 @@ const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnT
   const [activeIndex, setActiveIndex] = useState(-1);
   const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [popup, setPopup] = useState({ above: false, maxHeight: 384 });
   const { autocompleteSuggestions, isLoading, handleAutocompleteRequest, clearAutocomplete } =
     useAutocomplete();
-  const { history } = useSearchHistory();
+  const { history, clearHistory } = useSearchHistory();
 
   // Follow external query changes (back/forward, reset) without fighting typing
   useEffect(() => {
@@ -137,6 +138,15 @@ const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnT
     router.push(titleHref(option.type, option.id, country, returnTo));
   };
 
+  const handleClearHistory = () => {
+    clearHistory();
+    setActiveIndex(-1);
+    if (document.activeElement !== inputRef.current) {
+      inputRef.current?.focus();
+    }
+    setOpen(false);
+  };
+
   const handleInput = (next: string) => {
     setText(next);
     setOpen(true);
@@ -186,6 +196,7 @@ const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnT
         aria-hidden="true"
       />
       <input
+        ref={inputRef}
         id="title-search"
         type="search"
         role="combobox"
@@ -233,10 +244,21 @@ const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnT
         )}
         style={{ maxHeight: popup.maxHeight }}
       >
-        {showingRecent && (
-          <p className="shrink-0 px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Recently viewed
-          </p>
+        {expanded && showingRecent && (
+          <div className="flex shrink-0 items-center justify-between gap-2 px-2.5 py-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Recently viewed
+            </p>
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={handleClearHistory}
+              aria-label="Clear recently viewed"
+              className="rounded px-1.5 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            >
+              Clear
+            </button>
+          </div>
         )}
         <ul
           ref={listRef}

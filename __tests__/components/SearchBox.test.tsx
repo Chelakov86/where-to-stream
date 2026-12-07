@@ -113,6 +113,65 @@ describe('SearchBox', () => {
     expect(push).toHaveBeenCalledWith('/title/tv/1399?country=DE');
   });
 
+  it('clears recently viewed titles without blurring the search input', async () => {
+    localStorage.setItem(
+      'where-to-stream-search-history',
+      JSON.stringify([
+        { id: 1399, type: 'tv', title: 'Game of Thrones', year: 2011, timestamp: 2 },
+        { id: 550, type: 'movie', title: 'Fight Club', year: 1999, timestamp: 1 },
+      ])
+    );
+    render(<SearchBox value="" onChange={jest.fn()} country="DE" />);
+
+    const input = screen.getByRole('combobox');
+    await userEvent.click(input);
+    await userEvent.keyboard('{ArrowDown}');
+    const listbox = screen.getByRole('listbox', { name: 'Recently viewed titles' });
+    const clearButton = screen.getByRole('button', { name: 'Clear recently viewed' });
+    expect(listbox.contains(clearButton)).toBe(false);
+
+    await userEvent.click(clearButton);
+
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).not.toHaveAttribute('aria-activedescendant');
+    expect(localStorage.getItem('where-to-stream-search-history')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear recently viewed' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('clears recently viewed titles via keyboard and restores focus to the input', async () => {
+    localStorage.setItem(
+      'where-to-stream-search-history',
+      JSON.stringify([{ id: 550, type: 'movie', title: 'Fight Club', year: 1999, timestamp: 1 }])
+    );
+    render(<SearchBox value="" onChange={jest.fn()} country="DE" />);
+
+    const input = screen.getByRole('combobox');
+    await userEvent.click(input);
+    await userEvent.tab();
+    const clearButton = screen.getByRole('button', { name: 'Clear recently viewed' });
+    expect(clearButton).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('where-to-stream-search-history')).toBeNull();
+  });
+
+  it('does not show the recently viewed clear button for autocomplete suggestions', async () => {
+    localStorage.setItem(
+      'where-to-stream-search-history',
+      JSON.stringify([{ id: 550, type: 'movie', title: 'Fight Club', year: 1999, timestamp: 1 }])
+    );
+    render(<SearchBox value="" onChange={jest.fn()} country="DE" />);
+
+    await userEvent.type(screen.getByRole('combobox'), 'matr');
+    expect(await screen.findByRole('option', { name: /The Matrix Reloaded/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear recently viewed' })).not.toBeInTheDocument();
+  });
+
   it('clears the query', async () => {
     const onChange = jest.fn();
     render(<SearchBox value="dune" onChange={onChange} country="DE" />);
