@@ -106,6 +106,42 @@ test.describe('Compact header with selected services', () => {
 });
 
 test.describe('Responsive Design', () => {
+  test('shows the mobile availability verdict above the fold and jumps below the header', async ({
+    titlePage,
+    page,
+    hasTouch,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await titlePage.gotoTitle('movie', 550, 'US');
+    await titlePage.waitForTitle();
+    await page.evaluate(() => document.fonts.ready);
+
+    const jumpLink = page.getByRole('link', { name: 'Free to watch Where to watch' });
+    await expect(jumpLink).toBeVisible();
+    const bounds = (await jumpLink.boundingBox())!;
+    const header = page.getByRole('banner');
+    const headerBounds = (await header.boundingBox())!;
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(667);
+
+    if (hasTouch) await jumpLink.tap();
+    else {
+      await jumpLink.focus();
+      await page.keyboard.press('Enter');
+    }
+    await expect(page).toHaveURL('/title/movie/550?country=US#availability-heading');
+    await expect(titlePage.availabilityHeading).toBeFocused();
+    await expect(titlePage.availabilityHeading).toBeInViewport({ ratio: 1 });
+    const headingBounds = (await titlePage.availabilityHeading.boundingBox())!;
+    expect(headingBounds.y).toBeGreaterThan(headerBounds.y + headerBounds.height);
+    await expect(titlePage.verdict).toContainText('Free to watch');
+
+    await page.setViewportSize({ width: 640, height: 667 });
+    await expect(jumpLink).toBeHidden();
+    await expect(titlePage.verdict).toBeVisible();
+  });
+
   test('opens country watch options and retains comparison context', async ({
     countriesPage,
     page,

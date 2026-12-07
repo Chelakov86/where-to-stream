@@ -99,7 +99,8 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id="availability-heading"
-          className="flex items-center gap-2 font-display text-lg font-semibold"
+          tabIndex={-1}
+          className="flex scroll-mt-20 items-center gap-2 font-display text-lg font-semibold"
         >
           Where to watch in {getCountryNameWithArticle(country)}
           <CountryFlag code={country} />

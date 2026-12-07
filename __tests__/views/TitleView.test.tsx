@@ -56,6 +56,34 @@ describe('TitleView', () => {
     expect(screen.getByText('8 seasons · 73 episodes')).toBeInTheDocument();
   });
 
+  it.each([
+    ['Included in your services', 'US', [8], mockMovie.availability],
+    ['Free to watch', 'US', [], mockMovie.availability],
+    ['On subscription', 'GB', [], mockMovie.availability],
+    ['Rent or buy only', 'DE', [], mockMovie.availability],
+    ['Not available here', 'CA', [], mockMovie.availability],
+    ['No streaming data', 'US', [], {}],
+  ])(
+    'links the mobile verdict "%s" to the matching panel',
+    async (label, country, services, availability) => {
+      mockParams = new URLSearchParams({ country });
+      localStorage.setItem('wts.services', JSON.stringify(services));
+      mockFetch({ ok: true, body: { ...mockMovie, availability } });
+      render(<TitleView type="movie" id={550} />);
+
+      const jumpLink = await screen.findByRole('link', { name: `${label} Where to watch` });
+      expect(jumpLink).toHaveAttribute('href', '#availability-heading');
+      const panel = screen.getByRole('region', { name: /^Where to watch in/ });
+      expect(within(panel).getByRole('heading', { level: 2 })).toHaveAttribute(
+        'id',
+        'availability-heading'
+      );
+      const status = screen.getByRole('status');
+      expect(panel).toContainElement(status);
+      expect(status).toHaveTextContent(label);
+    }
+  );
+
   it('saves and unsaves the title', async () => {
     mockFetch({ ok: true, body: mockMovie });
     render(<TitleView type="movie" id={550} />);

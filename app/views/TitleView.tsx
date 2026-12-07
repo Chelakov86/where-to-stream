@@ -5,16 +5,18 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { returnLabel, safeSearchReturn } from '@/app/utils/searchPageState';
-import { ArrowLeft, Bookmark, BookmarkCheck, Play, Star } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronDown, Play, Star } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import RequestError from '@/app/components/RequestError';
-import AvailabilityPanel from '@/app/components/AvailabilityPanel';
+import AvailabilityPanel, { VERDICT_CLASS } from '@/app/components/AvailabilityPanel';
 import PageContainer from '@/app/components/PageContainer';
 import { Skeleton } from '@/app/components/Skeleton';
 import { useApiResource } from '@/app/hooks/useApiResource';
 import { useActiveCountry, useMyServices, useSavedTitles } from '@/app/hooks/usePreferences';
 import { useSearchHistory } from '@/app/hooks/useSearchHistory';
 import { MediaType, TitleDetails } from '@/app/types';
+import { verdictFor } from '@/app/utils/availability';
+import { cn } from '@/app/utils/cn';
 import { languageName, runtimeLabel } from '@/app/utils/format';
 
 interface TitleViewProps {
@@ -86,6 +88,7 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
 
   const saved = isSaved(title.type, title.id);
   const runtime = runtimeLabel(title.runtime);
+  const verdict = verdictFor(title.availability, country, services);
 
   return (
     <div className="pb-20">
@@ -126,6 +129,19 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
                 {title.tagline && (
                   <p className="mt-1 text-sm italic text-muted-foreground">{title.tagline}</p>
                 )}
+
+                <a
+                  href="#availability-heading"
+                  className={cn(
+                    'mt-3 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm sm:hidden',
+                    VERDICT_CLASS[verdict.status]
+                  )}
+                >
+                  <span className="font-medium">{verdict.label}</span>
+                  <span className="inline-flex items-center gap-1 text-xs">
+                    Where to watch <ChevronDown className="size-4" aria-hidden="true" />
+                  </span>
+                </a>
 
                 <ul className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                   <li>{title.type === 'tv' ? 'Series' : 'Film'}</li>
