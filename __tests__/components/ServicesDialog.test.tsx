@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import ServicesDialog from '@/app/components/ServicesDialog';
@@ -29,20 +29,28 @@ describe('ServicesDialog', () => {
     expect(screen.getByRole('button', { name: 'My services (1 selected)' })).toBeInTheDocument();
   });
 
-  it('fetches and lists providers only after the dialog opens', async () => {
+  it('fetches and lists providers only after the dialog opens and focuses Search services', async () => {
     mockFetch([netflix, disney]);
     render(<ServicesDialog country="US" onCountryChange={jest.fn()} />);
 
     expect(global.fetch).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: /My services/ }));
+    const trigger = screen.getByRole('button', { name: /My services/ });
+    await userEvent.click(trigger);
 
+    const search = screen.getByRole('searchbox', { name: 'Search services' });
+    await waitFor(() => expect(search).toHaveFocus());
     expect(await screen.findByText('Netflix')).toBeInTheDocument();
     expect(screen.getByText('Disney Plus')).toBeInTheDocument();
+    expect(screen.getByText('2 of 2 services')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(
       expect.stringContaining('watchRegion=US'),
       expect.any(Object)
     );
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it('toggles a service and marks it active', async () => {
@@ -128,26 +136,59 @@ describe('ServicesDialog', () => {
     expect(screen.queryByText(/No streaming services are listed/)).not.toBeInTheDocument();
     expect(localStorage.getItem('wts.services')).toBe('[8]');
   });
-  it('searches all providers and keeps the 61st selected outside the search results', async () => {
+  it('caps initially rendered providers, searches all instantly, and expands on demand', async () => {
     const providers = Array.from({ length: 61 }, (_, index) => ({
       id: index + 1000,
       name: `Service ${index + 1}`,
       priority: index,
     }));
     mockFetch(providers);
-    render(<ServicesDialog country="US" onCountryChange={jest.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: /My services/ }));
-    expect(await screen.findByRole('button', { name: 'Service 61' })).toBeInTheDocument();
+    const { rerender } = render(<ServicesDialog country="US" onCountryChange={jest.fn()} />);
+    const trigger = screen.getByRole('button', { name: /My services/ });
+    await userEvent.click(trigger);
+
     const search = screen.getByRole('searchbox', { name: 'Search services' });
+    await waitFor(() => expect(search).toHaveFocus());
+
+    const list = await screen.findByRole('list', { name: 'Available services' });
+    expect(within(list).getAllByRole('button')).toHaveLength(36);
+    expect(screen.getByText('Showing 36 of 61 services')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Service 61' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show all 61 services' })).toBeInTheDocument();
+
+    // Search filters across all 61 providers immediately while collapsed.
     await userEvent.type(search, '  SERVICE 61 ');
     expect(screen.getByRole('button', { name: 'Service 61' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Service 1' })).not.toBeInTheDocument();
+    expect(screen.getByText('1 of 61 services')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show all 61 services' })).not.toBeInTheDocument();
+
     await userEvent.click(screen.getByRole('button', { name: 'Service 61' }));
     await userEvent.clear(search);
+    expect(screen.getByText('Showing 36 of 61 services')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Service 61' })).toBeInTheDocument();
+
+    // Expanding reveals the remaining providers and moves focus to the first newly revealed item.
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 61 services' }));
+    expect(screen.getByText('61 of 61 services')).toBeInTheDocument();
+    expect(within(list).getAllByRole('button')).toHaveLength(61);
+    expect(screen.getByRole('button', { name: 'Service 37' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Service 61' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
+
+    // Changing country resets the expanded state.
+    rerender(<ServicesDialog country="DE" onCountryChange={jest.fn()} />);
+    expect(await screen.findByText('Showing 36 of 61 services')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Available services' })).getAllByRole('button')
+    ).toHaveLength(36);
+
+    // Re-expand, then verify closing and reopening also resets the expanded state.
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 61 services' }));
+    expect(screen.getByText('61 of 61 services')).toBeInTheDocument();
+
     await userEvent.type(search, 'no such service');
     expect(
       screen.getByText('No services match your search. Try another name.')
@@ -158,6 +199,13 @@ describe('ServicesDialog', () => {
     expect(search).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+
+    await userEvent.click(trigger);
+    expect(await screen.findByText('Showing 36 of 61 services')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Available services' })).getAllByRole('button')
+    ).toHaveLength(36);
   });
 
   it('retains selected names and logos in an empty country and after reopening', async () => {

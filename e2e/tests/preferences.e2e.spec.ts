@@ -115,6 +115,50 @@ test.describe('My services', () => {
     await expect(titlePage.verdict).toContainText('Included in your services');
     await expect(titlePage.provider('Netflix')).toContainText('(one of your services)');
   });
+
+  test('caps initial services DOM footprint, focuses search, and expands on demand', async ({
+    homePage,
+    page,
+  }) => {
+    const manyProviders = Array.from({ length: 120 }, (_, index) => ({
+      id: 2000 + index,
+      name: `Service ${index + 1}`,
+      priority: index,
+    }));
+    await page.route('**/api/providers*', (route) =>
+      route.fulfill({ json: { providers: manyProviders } })
+    );
+
+    await homePage.openServices();
+    const dialog = homePage.servicesDialog;
+    const search = dialog.getByRole('searchbox', { name: 'Search services' });
+    const list = dialog.getByRole('list', { name: 'Available services' });
+
+    await expect(search).toBeFocused();
+    await expect(dialog.getByRole('status')).toHaveText('Showing 36 of 120 services');
+    await expect(list.getByRole('button')).toHaveCount(36);
+    await expect(dialog.getByRole('button', { name: 'Show all 120 services' })).toBeVisible();
+
+    // Instant search works across all 120 providers before expanding.
+    await search.fill('Service 105');
+    await expect(dialog.getByRole('status')).toHaveText('1 of 120 services');
+    await expect(list.getByRole('button')).toHaveText(['Service 105']);
+    await search.fill('');
+    await expect(dialog.getByRole('status')).toHaveText('Showing 36 of 120 services');
+
+    await dialog.getByRole('button', { name: 'Show all 120 services' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('120 of 120 services');
+    await expect(list.getByRole('button')).toHaveCount(120);
+    await expect(dialog.getByRole('button', { name: 'Service 37', exact: true })).toBeFocused();
+
+    // Closing and reopening resets back to the compact initial slice.
+    await homePage.closeDialog();
+    await expect(homePage.servicesButton).toBeFocused();
+    await homePage.openServices();
+    await expect(search).toBeFocused();
+    await expect(dialog.getByRole('status')).toHaveText('Showing 36 of 120 services');
+    await expect(list.getByRole('button')).toHaveCount(36);
+  });
 });
 
 test.describe('Country', () => {
@@ -148,6 +192,23 @@ test.describe('Country', () => {
     await homePage.chooseCountry('Canada');
     await expect(page).toHaveURL(/country=CA/);
     await expect(homePage.resultsHeading).toHaveText('Popular in Canada');
+  });
+
+  test('curates country picker to supported streaming regions while keeping an active out-of-set URL country', async ({
+    homePage,
+    page,
+  }) => {
+    await homePage.countryButton.click();
+    await expect(page.getByRole('option', { name: 'Japan', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Antarctica', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: 'Bouvet Island', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: 'Pitcairn', exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await homePage.goto('country=AQ');
+    await homePage.countryButton.click();
+    await expect(page.getByRole('option', { name: 'Antarctica', exact: true })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Bouvet Island', exact: true })).toHaveCount(0);
   });
 });
 
