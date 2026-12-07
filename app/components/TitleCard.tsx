@@ -18,13 +18,21 @@ interface TitleCardProps {
   country: string;
   className?: string;
   returnTo?: string;
+  eager?: boolean;
   onOpen?: () => void;
 }
 
 /**
  * Poster card linking to a title's detail page.
  */
-const TitleCard: React.FC<TitleCardProps> = ({ title, country, className, returnTo, onOpen }) => {
+const TitleCard: React.FC<TitleCardProps> = ({
+  title,
+  country,
+  className,
+  returnTo,
+  eager = false,
+  onOpen,
+}) => {
   const typeLabel = title.type === 'tv' ? 'Series' : 'Film';
 
   return (
@@ -42,6 +50,7 @@ const TitleCard: React.FC<TitleCardProps> = ({ title, country, className, return
             src={title.posterUrl}
             alt=""
             fill
+            loading={eager ? 'eager' : undefined}
             sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
             className="object-cover transition-transform duration-300 sm:group-hover:scale-[1.03]"
           />

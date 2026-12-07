@@ -83,6 +83,34 @@ describe('SearchView', () => {
     expect(params.get('sort')).toBe('popularity');
   });
 
+  it('eager-loads posters for the first 5 cards only', async () => {
+    const manyResults = Array.from({ length: 7 }, (_, i) => ({
+      id: i + 1,
+      type: 'movie' as const,
+      title: `Movie ${i + 1}`,
+      year: 2020 + i,
+      rating: 7.5,
+      posterUrl: `https://image.tmdb.org/t/p/w342/poster-${i + 1}.jpg`,
+    }));
+    mockFetch({
+      ok: true,
+      body: { page: 1, totalPages: 1, totalResults: manyResults.length, results: manyResults },
+    });
+
+    render(<SearchView />);
+
+    const grid = await screen.findByRole('list');
+    const posters = within(grid).getAllByRole('presentation');
+    expect(posters).toHaveLength(7);
+
+    posters.slice(0, 5).forEach((img) => {
+      expect(img).toHaveAttribute('loading', 'eager');
+    });
+    posters.slice(5).forEach((img) => {
+      expect(img).not.toHaveAttribute('loading');
+    });
+  });
+
   it('searches with the query and filters from the URL', async () => {
     mockSearch = 'q=dune&type=movie&genre=28&page=2';
     const fetchMock = mockFetch({

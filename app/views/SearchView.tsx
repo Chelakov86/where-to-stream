@@ -267,12 +267,13 @@ const SearchView: React.FC = () => {
               />
             ) : (
               <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                {data.results.map((title) => (
+                {data.results.map((title, index) => (
                   <li key={`${title.type}-${title.id}`}>
                     <TitleCard
                       title={title}
                       country={country}
                       returnTo={returnTo}
+                      eager={index < 5}
                       onOpen={rememberPosition}
                     />
                   </li>

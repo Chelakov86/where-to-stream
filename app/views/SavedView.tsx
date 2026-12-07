@@ -43,9 +43,9 @@ const SavedView: React.FC = () => {
           />
         ) : (
           <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {saved.map((title) => (
+            {saved.map((title, index) => (
               <li key={`${title.type}-${title.id}`} className="relative">
-                <TitleCard title={title} country={country} />
+                <TitleCard title={title} country={country} eager={index < 5} />
                 <Button
                   type="button"
                   variant="outline"

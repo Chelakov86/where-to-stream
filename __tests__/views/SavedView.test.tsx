@@ -48,4 +48,27 @@ describe('SavedView', () => {
     expect(await screen.findByText('Nothing saved yet')).toBeInTheDocument();
     expect(JSON.parse(localStorage.getItem('wts.saved') ?? '[]')).toEqual([]);
   });
+
+  it('eager-loads posters for the first 5 saved cards only', async () => {
+    const savedTitles = Array.from({ length: 6 }, (_, i) => ({
+      id: 100 + i,
+      type: 'movie' as const,
+      title: `Saved Movie ${i + 1}`,
+      year: 2020,
+      posterUrl: `https://image.tmdb.org/t/p/w342/saved-${i + 1}.jpg`,
+      addedAt: Date.now() - i * 1000,
+    }));
+    localStorage.setItem('wts.saved', JSON.stringify(savedTitles));
+
+    render(<SavedView />);
+
+    await screen.findByText('Saved Movie 1');
+    const posters = screen.getAllByRole('presentation');
+    expect(posters).toHaveLength(6);
+
+    posters.slice(0, 5).forEach((img) => {
+      expect(img).toHaveAttribute('loading', 'eager');
+    });
+    expect(posters[5]).not.toHaveAttribute('loading');
+  });
 });

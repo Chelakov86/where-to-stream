@@ -34,4 +34,21 @@ describe('TitleCard', () => {
     expect(link).toHaveTextContent('—');
     expect(link).not.toHaveTextContent('Rating');
   });
+
+  it('omits loading="eager" on the poster image by default and applies it when eager is true', () => {
+    const title = {
+      id: 550,
+      type: 'movie' as const,
+      title: 'Fight Club',
+      year: 1999,
+      posterUrl: 'https://image.tmdb.org/t/p/w342/fight-club.jpg',
+    };
+
+    const { rerender } = render(<TitleCard title={title} country="US" />);
+    const defaultImg = screen.getByRole('presentation');
+    expect(defaultImg).not.toHaveAttribute('loading');
+
+    rerender(<TitleCard title={title} country="US" eager />);
+    expect(screen.getByRole('presentation')).toHaveAttribute('loading', 'eager');
+  });
 });
