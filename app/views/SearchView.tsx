@@ -16,7 +16,7 @@ import { useGenres } from '@/app/hooks/useGenres';
 import { useActiveCountry, useMyServices } from '@/app/hooks/usePreferences';
 import { SearchResponse, serializeSearchRequest } from '@/app/searchContract';
 import { saveSearchPosition, restoreSearchPosition } from '@/app/utils/searchPosition';
-import { getCountryName } from '@/app/utils/countries';
+import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { filterCompatibleGenreIds, genresForType } from '@/app/utils/genres';
 import {
   SearchPageState,
@@ -141,7 +141,7 @@ const SearchView: React.FC = () => {
 
   const currentPage = data?.page ?? effectiveState.page;
   const browsing = effectiveState.query === '';
-  const countryName = getCountryName(country);
+  const countryName = getCountryNameWithArticle(country);
   const onlyMine = effectiveState.mine && services.length > 0;
   const upstreamEmptyPage = data?.paginationScope === 'upstream' && data.totalPages > 1;
   const onlyMineEmpty = onlyMine && !data?.resultsTruncated && !upstreamEmptyPage;

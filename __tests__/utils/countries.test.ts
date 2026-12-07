@@ -5,10 +5,33 @@ import {
   TMDB_WATCH_REGION_SET,
   getCountryFlagUrl,
   getCountryName,
+  getCountryNameWithArticle,
 } from '@/app/utils/countries';
 import { isCountryCode } from '@/app/utils/preferences';
 
 describe('countries', () => {
+  it.each([
+    ['US', 'the United States'],
+    ['GB', 'the United Kingdom'],
+    ['NL', 'the Netherlands'],
+    ['CZ', 'the Czech Republic'],
+    ['CD', 'the Democratic Republic of the Congo'],
+    ['PH', 'the Philippines'],
+    ['AX', 'the Åland Islands'],
+    ['GM', 'the Gambia'],
+    ['IM', 'the Isle of Man'],
+    ['DE', 'Germany'],
+    ['SV', 'El Salvador'],
+    ['XX', 'XX'],
+  ])('formats %s as %s in prose', (code, name) => {
+    expect(getCountryNameWithArticle(code)).toBe(name);
+  });
+
+  it('keeps bare names available for labels', () => {
+    expect(getCountryName('US')).toBe('United States');
+    expect(getCountryName('NL')).toBe('Netherlands');
+  });
+
   it('curates TMDB watch regions using valid ISO codes without duplicates', () => {
     expect(TMDB_WATCH_REGIONS.length).toBeGreaterThan(100);
     expect(TMDB_WATCH_REGION_SET.size).toBe(TMDB_WATCH_REGIONS.length);

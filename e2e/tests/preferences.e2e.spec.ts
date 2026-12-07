@@ -56,7 +56,9 @@ test.describe('My services', () => {
 
     await expect(page).toHaveURL(/mine=1/);
     expect(new URL((await request).url()).searchParams.get('providerIds')).toBe('8,337');
-    await expect(homePage.resultsHeading).toHaveText('Popular on your services in United States');
+    await expect(homePage.resultsHeading).toHaveText(
+      'Popular on your services in the United States'
+    );
   });
 
   test('tailors empty state when Only my services hides matches and recovers without dropping other filters', async ({
@@ -85,7 +87,7 @@ test.describe('My services', () => {
     await homePage.goto('q=Inception&type=movie&mine=1');
     await expect(homePage.emptyState).toHaveText('No titles found');
     await expect(homePage.resultsSection).toContainText(
-      'Only my services is active for United States.'
+      'Only my services is active for the United States.'
     );
     const showAllButton = homePage.resultsSection.getByRole('button', {
       name: 'Show all services',
@@ -187,7 +189,7 @@ test.describe('Country', () => {
 
   test('honours and updates a country in the URL', async ({ homePage, page }) => {
     await homePage.goto('country=GB');
-    await expect(homePage.resultsHeading).toHaveText('Popular in United Kingdom');
+    await expect(homePage.resultsHeading).toHaveText('Popular in the United Kingdom');
 
     await homePage.chooseCountry('Canada');
     await expect(page).toHaveURL(/country=CA/);

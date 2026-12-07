@@ -7,7 +7,7 @@ test.describe('Saved titles', () => {
     await expect(savedPage.emptyState).toBeVisible();
     await savedPage.startSearchingLink.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Where can I stream it in United States?'
+      'Where can I stream it in the United States?'
     );
   });
 

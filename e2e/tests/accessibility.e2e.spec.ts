@@ -63,7 +63,7 @@ test.describe('Accessibility', () => {
   test('labels availability on the title page', async ({ titlePage, page }) => {
     await titlePage.gotoTitle('movie', 550);
     await expect(
-      page.getByRole('region', { name: /Where to watch in United States/ })
+      page.getByRole('region', { name: /Where to watch in the United States/ })
     ).toBeVisible();
     await expect(titlePage.verdict).toBeVisible();
   });

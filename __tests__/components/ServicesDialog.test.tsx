@@ -38,6 +38,9 @@ describe('ServicesDialog', () => {
     const trigger = screen.getByRole('button', { name: /My services/ });
     await userEvent.click(trigger);
 
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      /^Pick what you already pay for in the United States\./
+    );
     const search = screen.getByRole('searchbox', { name: 'Search services' });
     await waitFor(() => expect(search).toHaveFocus());
     expect(await screen.findByText('Netflix')).toBeInTheDocument();
@@ -97,7 +100,7 @@ describe('ServicesDialog', () => {
 
     await act(async () => resolve({ ok: true, json: async () => ({ providers: [] }) }));
     expect(
-      await screen.findByText(/No streaming services are listed in United States/)
+      await screen.findByText(/No streaming services are listed in the United States/)
     ).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading providers' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /Change country/ })).toBeInTheDocument();
@@ -109,7 +112,7 @@ describe('ServicesDialog', () => {
     expect(screen.queryByText(/No streaming services are listed/)).not.toBeInTheDocument();
     await act(async () => resolve({ ok: true, json: async () => ({ providers: [] }) }));
     expect(
-      await screen.findByText(/No streaming services are listed in United States/)
+      await screen.findByText(/No streaming services are listed in the United States/)
     ).toBeInTheDocument();
   });
 
@@ -120,7 +123,7 @@ describe('ServicesDialog', () => {
     const { rerender } = render(<ServicesDialog country="US" onCountryChange={onCountryChange} />);
     await userEvent.click(screen.getByRole('button', { name: /My services/ }));
     expect(
-      await screen.findByText(/No streaming services are listed in United States/)
+      await screen.findByText(/No streaming services are listed in the United States/)
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('combobox', { name: /Change country/ }));

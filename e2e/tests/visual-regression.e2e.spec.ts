@@ -70,7 +70,7 @@ test.describe('Visual Regression', () => {
     await page.route('**/api/providers*', (route) => route.fulfill({ json: { providers: [] } }));
     await homePage.openServices();
     await expect(homePage.servicesDialog.getByRole('status')).toContainText(
-      'No streaming services are listed in United States'
+      'No streaming services are listed in the United States'
     );
     await settle(page);
     await expect(homePage.servicesDialog).toHaveScreenshot('services-empty.png');

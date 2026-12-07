@@ -9,7 +9,7 @@ describe('AvailabilityPanel', () => {
     render(<AvailabilityPanel title={mockMovie} country="US" services={[]} />);
 
     expect(
-      screen.getByRole('heading', { name: 'Where to watch in United States' })
+      screen.getByRole('heading', { name: 'Where to watch in the United States' })
     ).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Free to watch');
     expect(

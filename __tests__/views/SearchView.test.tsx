@@ -176,7 +176,7 @@ describe('SearchView', () => {
     render(<SearchView />);
 
     expect(
-      await screen.findByRole('heading', { name: 'Popular in United Kingdom' })
+      await screen.findByRole('heading', { name: 'Popular in the United Kingdom' })
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Series' }));
     expect(replace).toHaveBeenCalledWith('/?type=tv&country=GB', { scroll: false });
@@ -461,7 +461,9 @@ describe('SearchView Only my services empty state', () => {
     render(<SearchView />);
 
     expect(await screen.findByText('No titles found')).toBeInTheDocument();
-    expect(screen.getByText(/Only my services is active for United States\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Only my services is active for the United States\./)
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reset filters' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
@@ -491,7 +493,9 @@ describe('SearchView Only my services empty state', () => {
     render(<SearchView />);
 
     expect(await screen.findByText('No titles found')).toBeInTheDocument();
-    expect(screen.getByText(/Only my services is active for United States\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Only my services is active for the United States\./)
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
     expect(replace).toHaveBeenLastCalledWith('/?q=Inception&type=movie&country=US', {
@@ -509,7 +513,9 @@ describe('SearchView Only my services empty state', () => {
     render(<SearchView />);
 
     expect(await screen.findByText('Nothing matched those filters')).toBeInTheDocument();
-    expect(screen.getByText(/Only my services is active for United Kingdom\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Only my services is active for the United Kingdom\./)
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
     expect(replace).toHaveBeenLastCalledWith(

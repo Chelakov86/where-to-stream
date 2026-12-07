@@ -145,10 +145,13 @@ describe('CountriesView', () => {
     render(<CountriesView type="movie" id={550} />);
 
     await screen.findByRole('heading', { name: 'United States' });
-    for (const code of ['US', 'DE']) {
+    for (const [code, countryInProse] of [
+      ['US', 'the United States'],
+      ['DE', 'Germany'],
+    ]) {
       const entry = mockMovie.availability[code];
       const link = screen.getByRole('link', {
-        name: `View watch options on TMDB for ${entry.countryName} (opens in a new tab)`,
+        name: `View watch options on TMDB for ${countryInProse} (opens in a new tab)`,
       });
       expect(link).toHaveAttribute('href', entry.watchLink);
       expect(link).toHaveAttribute('target', '_blank');
@@ -171,6 +174,7 @@ describe('CountriesView', () => {
         ...mockMovie,
         availability: {
           ...mockMovie.availability,
+          GB: { ...mockMovie.availability.GB, watchLink: undefined },
           DE: { ...mockMovie.availability.DE, watchLink: undefined },
         },
       },
@@ -180,6 +184,9 @@ describe('CountriesView', () => {
     const heading = await screen.findByRole('heading', { name: 'Germany' });
     const card = within(heading.closest('li')!);
     expect(card.getByText('Watch options link unavailable for Germany.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Watch options link unavailable for the United Kingdom.')
+    ).toBeInTheDocument();
     expect(card.queryByRole('link')).not.toBeInTheDocument();
     expect(card.getAllByText('Apple TV')).toHaveLength(2);
     await userEvent.click(card.getByRole('button', { name: 'Pin Germany' }));
