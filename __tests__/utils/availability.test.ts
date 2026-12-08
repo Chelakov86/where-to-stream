@@ -1,4 +1,10 @@
-import { providersOnMyServices, rankCountries, verdictFor } from '@/app/utils/availability';
+import {
+  hasStreamingOffer,
+  providersOnMyServices,
+  rankCountries,
+  summarizeOtherCountries,
+  verdictFor,
+} from '@/app/utils/availability';
 import { AvailabilityByCountry, CountryAvailability } from '@/app/types';
 
 const netflix = { id: 8, name: 'Netflix' };
@@ -112,5 +118,101 @@ describe('rankCountries', () => {
 
   it('ignores pinned countries that have no availability', () => {
     expect(rankCountries(availability, ['FR'], 'US')).toEqual(['AT', 'BR', 'CA', 'DE', 'GB']);
+  });
+});
+
+describe('hasStreamingOffer', () => {
+  it('returns true for subscription or free offers and false for rent/buy only', () => {
+    expect(hasStreamingOffer(entry('US', { flatrate: [netflix] }))).toBe(true);
+    expect(hasStreamingOffer(entry('US', { free: [tubi] }))).toBe(true);
+    expect(hasStreamingOffer(entry('US', { flatrate: [netflix], free: [tubi] }))).toBe(true);
+    expect(hasStreamingOffer(entry('DE', { rent: [appleTv], buy: [googlePlay] }))).toBe(false);
+    expect(hasStreamingOffer(entry('FR', {}))).toBe(false);
+  });
+});
+
+describe('summarizeOtherCountries', () => {
+  it('prioritizes other countries matching the user services and excludes the active country', () => {
+    const availability: AvailabilityByCountry = {
+      US: entry('US', { flatrate: [netflix] }, 'United States'),
+      GB: entry('GB', { flatrate: [netflix] }, 'United Kingdom'),
+      CA: entry('CA', { free: [tubi] }, 'Canada'),
+      AU: entry('AU', { flatrate: [netflix] }, 'Australia'),
+      DE: entry('DE', { rent: [appleTv] }, 'Germany'),
+    };
+
+    const many = summarizeOtherCountries(availability, 'us', [8, 73]);
+    expect(many).toEqual({
+      kind: 'mine',
+      totalCountries: 5,
+      onMyServicesCount: 3,
+      streamableCount: 3,
+      label: 'On your services in 3 others',
+    });
+
+    const single = summarizeOtherCountries(availability, 'US', [73]);
+    expect(single).toEqual({
+      kind: 'mine',
+      totalCountries: 5,
+      onMyServicesCount: 1,
+      streamableCount: 3,
+      label: 'On your services in 1 other country',
+    });
+  });
+
+  it('falls back to other streamable countries when the user service only matches locally', () => {
+    const availability: AvailabilityByCountry = {
+      US: entry('US', { flatrate: [netflix] }, 'United States'),
+      GB: entry('GB', { flatrate: [disney] }, 'United Kingdom'),
+      CA: entry('CA', { free: [tubi] }, 'Canada'),
+      DE: entry('DE', { rent: [appleTv] }, 'Germany'),
+    };
+
+    const summary = summarizeOtherCountries(availability, 'US', [8]);
+    expect(summary).toEqual({
+      kind: 'stream',
+      totalCountries: 4,
+      onMyServicesCount: 0,
+      streamableCount: 2,
+      label: 'Stream in 2 other countries',
+    });
+
+    const single = summarizeOtherCountries(
+      { US: availability.US, GB: availability.GB, DE: availability.DE },
+      'US',
+      []
+    );
+    expect(single).toEqual({
+      kind: 'stream',
+      totalCountries: 3,
+      onMyServicesCount: 0,
+      streamableCount: 1,
+      label: 'Stream in 1 other country',
+    });
+  });
+
+  it('falls back to Compare Y countries when no other country has streaming or free offers', () => {
+    const rentOnlyElsewhere: AvailabilityByCountry = {
+      US: entry('US', { flatrate: [netflix] }, 'United States'),
+      DE: entry('DE', { rent: [appleTv], buy: [googlePlay] }, 'Germany'),
+    };
+    expect(summarizeOtherCountries(rentOnlyElsewhere, 'US', [8])).toEqual({
+      kind: 'all',
+      totalCountries: 2,
+      onMyServicesCount: 0,
+      streamableCount: 0,
+      label: 'Compare 2 countries',
+    });
+
+    const localOnly: AvailabilityByCountry = {
+      CA: entry('CA', { flatrate: [netflix] }, 'Canada'),
+    };
+    expect(summarizeOtherCountries(localOnly, 'CA', [8])).toEqual({
+      kind: 'all',
+      totalCountries: 1,
+      onMyServicesCount: 0,
+      streamableCount: 0,
+      label: 'Compare 1 country',
+    });
   });
 });

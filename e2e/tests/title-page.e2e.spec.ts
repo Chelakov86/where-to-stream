@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/test-fixtures';
-import { WATCH_LINK } from '../helpers/test-data';
+import { mockTitleDetails } from '../helpers/api-mock';
+import { sampleTitleDetails, WATCH_LINK } from '../helpers/test-data';
 
 test.describe('Title page', () => {
   test('shows title details and cast', async ({ titlePage, page }) => {
@@ -58,12 +59,23 @@ test.describe('Title page', () => {
     await expect(titlePage.verdict).toContainText('Available to rent or buy from Apple TV.');
   });
 
-  test('points to other countries when unavailable locally', async ({ titlePage, page }) => {
+  test('opens comparison dialog from unavailable CTA without leaving the title page', async ({
+    titlePage,
+    page,
+  }) => {
     await titlePage.gotoTitle('movie', 550, 'FR');
 
     await expect(titlePage.verdict).toContainText('Not available here');
-    await page.getByRole('link', { name: 'See the 3 countries that carry it' }).click();
-    await page.waitForURL('**/title/movie/550/countries?country=FR');
+    const unavailableCta = page.getByRole('button', { name: 'See the 3 countries that carry it' });
+    await unavailableCta.click();
+
+    await expect(titlePage.comparisonDialog).toBeVisible();
+    await expect(page).toHaveURL(/\/title\/movie\/550\?country=FR$/);
+    await expect(titlePage.comparisonDialog.getByLabel('Filter countries')).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(titlePage.comparisonDialog).toBeHidden();
+    await expect(unavailableCta).toBeFocused();
   });
 
   test('goes back to search', async ({ titlePage, page }) => {
@@ -76,10 +88,84 @@ test.describe('Title page', () => {
 });
 
 test.describe('Country comparison', () => {
-  test('opens from the title page', async ({ titlePage, countriesPage, page }) => {
-    await titlePage.gotoTitle('movie', 550);
-    await titlePage.compareLink.click();
+  test('shows priority-based smart trigger copy for other countries', async ({
+    titlePage,
+    page,
+  }) => {
+    await titlePage.gotoTitle('movie', 550, 'US');
+    await expect(titlePage.compareButton).toHaveText('Stream in 1 other country');
 
+    await titlePage.gotoTitle('movie', 550, 'DE');
+    await expect(titlePage.compareButton).toHaveText('Stream in 2 other countries');
+
+    await page.evaluate(() => localStorage.setItem('wts.services', '[8]'));
+    await titlePage.gotoTitle('movie', 550, 'DE');
+    await expect(titlePage.compareButton).toHaveText('On your services in 2 others');
+
+    await titlePage.gotoTitle('movie', 550, 'US');
+    await expect(titlePage.compareButton).toHaveText('On your services in 1 other country');
+
+    await mockTitleDetails(page, {
+      ...sampleTitleDetails,
+      availability: {
+        US: sampleTitleDetails.availability.US,
+        DE: sampleTitleDetails.availability.DE,
+      },
+    });
+    await titlePage.gotoTitle('movie', 550, 'US');
+    await expect(titlePage.compareButton).toHaveText('Compare 2 countries');
+  });
+
+  test('opens an in-page comparison dialog with search, filters, pinning, and focus return', async ({
+    titlePage,
+    countriesPage,
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('wts.services', '[8]'));
+    await titlePage.gotoTitle('movie', 550, 'US');
+
+    await expect(titlePage.compareButton).toHaveText('On your services in 1 other country');
+    await titlePage.compareButton.click();
+
+    const dialog = titlePage.comparisonDialog;
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/title\/movie\/550\?country=US$/);
+
+    const filterInput = dialog.getByLabel('Filter countries');
+    await expect(filterInput).toBeFocused();
+
+    const countryNames = dialog.locator('ul > li').getByRole('heading', { level: 3 });
+    await expect(countryNames).toHaveText(['United States', 'Germany', 'United Kingdom']);
+
+    const streamFree = dialog.getByRole('button', { name: 'Stream / Free only' });
+    await streamFree.click();
+    await expect(streamFree).toHaveAttribute('aria-pressed', 'true');
+    await expect(countryNames).toHaveText(['United States', 'United Kingdom']);
+    await expect(dialog.getByRole('status')).toHaveText('Showing 2 of 3 countries');
+
+    await filterInput.fill('King');
+    await expect(countryNames).toHaveText(['United Kingdom']);
+    await expect(dialog.getByRole('status')).toHaveText('Showing 1 of 3 countries');
+
+    const onMyServices = dialog.getByRole('button', { name: 'On my services' });
+    await onMyServices.click();
+    await expect(onMyServices).toHaveAttribute('aria-pressed', 'true');
+    await expect(countryNames).toHaveText(['United Kingdom']);
+
+    await filterInput.fill('');
+    await streamFree.click();
+    await onMyServices.click();
+    await expect(dialog.getByRole('status')).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Unpin Germany' }).click();
+    await expect(countryNames).toHaveText(['United States', 'United Kingdom', 'Germany']);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(titlePage.compareButton).toBeFocused();
+
+    await titlePage.compareButton.click();
+    await dialog.getByRole('link', { name: 'Open full page' }).click();
     await page.waitForURL('**/title/movie/550/countries?country=US');
     await expect(countriesPage.heading).toHaveText('Fight Club: availability by country');
   });
@@ -114,7 +200,7 @@ test.describe('Country comparison', () => {
     ]);
   });
 
-  test('filters countries by name and services with polite count status', async ({
+  test('filters countries by name, Stream / Free only, and services with polite count status', async ({
     countriesPage,
     page,
   }) => {
@@ -135,6 +221,19 @@ test.describe('Country comparison', () => {
     await expect(countriesPage.filterStatus).toHaveText('Showing 0 of 3 countries');
 
     await countriesPage.filterInput.fill('');
+    await expect(countriesPage.filterStatus).toHaveCount(0);
+
+    await countriesPage.streamFreeButton.click();
+    await expect(countriesPage.streamFreeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(countriesPage.countryNames).toHaveText(['United States', 'United Kingdom']);
+    await expect(countriesPage.filterStatus).toHaveText('Showing 2 of 3 countries');
+
+    await countriesPage.filterInput.fill('German');
+    await expect(countriesPage.noMatches).toBeVisible();
+    await expect(countriesPage.filterStatus).toHaveText('Showing 0 of 3 countries');
+
+    await countriesPage.filterInput.fill('');
+    await countriesPage.streamFreeButton.click();
     await expect(countriesPage.filterStatus).toHaveCount(0);
 
     await countriesPage.onMyServicesButton.click();

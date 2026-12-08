@@ -88,6 +88,30 @@ describe('CountriesView', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
+  it('filters to Stream / Free only and combines it with country search', async () => {
+    mockFetch({ ok: true, body: mockMovie });
+    render(<CountriesView type="movie" id={550} />);
+
+    await screen.findByRole('heading', { name: 'Germany' });
+
+    const streamFree = screen.getByRole('button', { name: 'Stream / Free only' });
+    await userEvent.click(streamFree);
+    expect(streamFree).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 2 of 3 countries');
+    expect(screen.queryByRole('heading', { name: 'Germany' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'United States' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'United Kingdom' })).toBeInTheDocument();
+
+    await userEvent.type(screen.getByPlaceholderText('Filter countries…'), 'German');
+    expect(screen.getByRole('status')).toHaveTextContent('Showing 0 of 3 countries');
+    expect(screen.getByText('No countries match those filters.')).toBeInTheDocument();
+
+    await userEvent.clear(screen.getByPlaceholderText('Filter countries…'));
+    await userEvent.click(streamFree);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Germany' })).toBeInTheDocument();
+  });
+
   it('pluralizes the filtered count for a single country', async () => {
     mockFetch({ ok: true, body: mockTv });
     render(<CountriesView type="tv" id={1399} />);

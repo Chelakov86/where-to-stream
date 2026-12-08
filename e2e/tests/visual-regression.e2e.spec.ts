@@ -36,6 +36,15 @@ test.describe('Visual Regression', () => {
     await expect(page).toHaveScreenshot('countries-page.png', { fullPage: true });
   });
 
+  test('should match country comparison dialog screenshot', async ({ titlePage, page }) => {
+    await titlePage.gotoTitle('movie', 550);
+    await titlePage.waitForTitle();
+    await titlePage.compareButton.click();
+    await expect(titlePage.comparisonDialog).toBeVisible();
+    await settle(page);
+    await expect(titlePage.comparisonDialog).toHaveScreenshot('country-comparison-dialog.png');
+  });
+
   test('should match saved titles empty state screenshot', async ({ savedPage, page }) => {
     await savedPage.gotoSaved();
     await expect(savedPage.emptyState).toBeVisible();

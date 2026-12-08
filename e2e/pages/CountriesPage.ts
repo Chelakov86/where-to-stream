@@ -8,6 +8,7 @@ export class CountriesPage extends BasePage {
   readonly heading: Locator;
   readonly backLink: Locator;
   readonly filterInput: Locator;
+  readonly streamFreeButton: Locator;
   readonly onMyServicesButton: Locator;
   readonly filterStatus: Locator;
   readonly countryCards: Locator;
@@ -19,6 +20,7 @@ export class CountriesPage extends BasePage {
     this.heading = page.getByRole('heading', { level: 1 });
     this.backLink = page.getByRole('link', { name: 'Back to title' });
     this.filterInput = page.getByLabel('Filter countries');
+    this.streamFreeButton = page.getByRole('button', { name: 'Stream / Free only' });
     this.onMyServicesButton = page.getByRole('button', { name: 'On my services' });
     this.filterStatus = page.getByRole('main').getByRole('status');
     this.countryCards = page.getByRole('main').locator('ul > li');
