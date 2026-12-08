@@ -55,6 +55,7 @@ test.describe('Title page', () => {
 
     await expect(titlePage.availabilityHeading).toHaveText('Where to watch in Germany');
     await expect(titlePage.verdict).toContainText('Rent or buy only');
+    await expect(titlePage.verdict).toContainText('Available to rent or buy from Apple TV.');
   });
 
   test('points to other countries when unavailable locally', async ({ titlePage, page }) => {
