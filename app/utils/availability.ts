@@ -94,13 +94,24 @@ export function verdictFor(
       entry,
     };
   }
-  if (entry.rent.length > 0 || entry.buy.length > 0) {
+  const hasRent = entry.rent.length > 0;
+  const hasBuy = entry.buy.length > 0;
+  if (hasRent || hasBuy) {
+    let action = hasRent ? 'rent' : 'buy';
+    let providers = hasRent ? entry.rent : entry.buy;
+    if (hasRent && hasBuy) {
+      action = 'rent or buy';
+      const seen = new Set<number>();
+      providers = [...entry.rent, ...entry.buy].filter(({ id }) => {
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+    }
     return {
       status: 'paid',
       label: 'Rent or buy only',
-      detail: `Available to ${entry.rent.length > 0 ? 'rent' : 'buy'} from ${names(
-        [...entry.rent, ...entry.buy].slice(0, 3)
-      )}.`,
+      detail: `Available to ${action} from ${names(providers.slice(0, 3))}.`,
       matched: [],
       entry,
     };

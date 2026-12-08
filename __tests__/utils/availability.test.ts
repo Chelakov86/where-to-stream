@@ -60,11 +60,21 @@ describe('verdictFor', () => {
     expect(verdictFor(availability, 'DE', []).status).toBe('stream');
   });
 
-  it('reports rent or buy only, naming rental first', () => {
-    const availability = { DE: entry('DE', { rent: [appleTv], buy: [googlePlay] }) };
+  it('names up to three unique providers when both rent and buy offers exist', () => {
+    const availability = {
+      DE: entry('DE', {
+        rent: [appleTv],
+        buy: [{ ...appleTv, name: 'Apple TV Store' }, googlePlay, netflix, disney],
+      }),
+    };
     const verdict = verdictFor(availability, 'DE', []);
     expect(verdict.status).toBe('paid');
-    expect(verdict.detail).toBe('Available to rent from Apple TV, Google Play.');
+    expect(verdict.detail).toBe('Available to rent or buy from Apple TV, Google Play, Netflix.');
+  });
+
+  it('names rent when there is nothing to buy', () => {
+    const availability = { DE: entry('DE', { rent: [appleTv] }) };
+    expect(verdictFor(availability, 'DE', []).detail).toBe('Available to rent from Apple TV.');
   });
 
   it('names buy when there is nothing to rent', () => {
