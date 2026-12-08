@@ -48,7 +48,7 @@ export class TitlePage extends BasePage {
 
   get watchOptionsLink(): Locator {
     return this.availability.getByRole('link', {
-      name: 'View watch options on TMDB (opens in a new tab)',
+      name: 'View all options on TMDB (opens in a new tab)',
     });
   }
 

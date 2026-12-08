@@ -50,13 +50,19 @@ const COMPARE_BUTTON_CLASS: Record<ComparisonSummaryKind, string> = {
 const ProviderList: React.FC<{
   providers: ProviderRef[];
   services: number[];
-}> = ({ providers, services }) => (
+  watchLink?: string;
+}> = ({ providers, services, watchLink }) => (
   <ul className="flex flex-wrap gap-2">
     {providers.map((provider) => {
       const mine = services.includes(provider.id);
       const className = cn(
         'flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5',
-        mine ? 'border-success/40 bg-success/10' : 'border-border bg-card'
+        mine ? 'border-success/40 bg-success/10' : 'border-border bg-card',
+        watchLink && 'transition-colors',
+        watchLink &&
+          (mine
+            ? 'hover:border-success/60 hover:bg-success/15 focus-visible:border-success/60 focus-visible:bg-success/15'
+            : 'hover:border-primary/60 hover:bg-accent focus-visible:border-primary/60 focus-visible:bg-accent')
       );
       const content = (
         <>
@@ -66,23 +72,34 @@ const ProviderList: React.FC<{
               alt=""
               width={32}
               height={32}
-              className="size-8 rounded-lg"
+              className="size-8 shrink-0 rounded-lg"
             />
           ) : (
-            <span className="size-8 rounded-lg bg-muted" />
+            <span className="size-8 shrink-0 rounded-lg bg-muted" />
           )}
-          <span className="text-sm">{provider.name}</span>
+          <span className="min-w-0 break-words text-sm">{provider.name}</span>
           {mine && (
             <>
-              <Check className="size-3.5 text-success" aria-hidden="true" />
+              <Check className="size-3.5 shrink-0 text-success" aria-hidden="true" />
               <span className="sr-only">(one of your services)</span>
             </>
           )}
         </>
       );
       return (
-        <li key={provider.id}>
-          <span className={className}>{content}</span>
+        <li key={provider.id} className="max-w-full">
+          {watchLink ? (
+            <a href={watchLink} target="_blank" rel="noopener noreferrer" className={className}>
+              {content}
+              <ArrowUpRight
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="sr-only">(view watch options on TMDB, opens in a new tab)</span>
+            </a>
+          ) : (
+            <span className={className}>{content}</span>
+          )}
         </li>
       );
     })}
@@ -167,25 +184,31 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {group.label} · {group.note}
                 </h3>
-                <ProviderList providers={entry[group.key]} services={services} />
+                <ProviderList
+                  providers={entry[group.key]}
+                  services={services}
+                  watchLink={entry.watchLink}
+                />
               </div>
             ) : null
           )}
-          {entry.watchLink && (
-            <Button
-              asChild
-              variant="outline"
-              className="h-auto max-w-full flex-wrap whitespace-normal"
-            >
-              <a href={entry.watchLink} target="_blank" rel="noopener noreferrer">
-                View watch options on TMDB
-                <ArrowUpRight className="size-4" aria-hidden="true" />
-                <span className="sr-only"> (opens in a new tab)</span>
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+            <span>
+              Availability data from TMDB / JustWatch. Prices and line-ups can change without
+              notice.
+            </span>
+            {entry.watchLink && (
+              <a
+                href={entry.watchLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-6 items-center gap-1 rounded-sm text-primary underline decoration-primary/50 underline-offset-2 hover:decoration-primary focus-visible:decoration-primary"
+              >
+                View all options on TMDB
+                <ArrowUpRight className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">(opens in a new tab)</span>
               </a>
-            </Button>
-          )}
-          <p className="text-xs text-muted-foreground">
-            Availability data from TMDB / JustWatch. Prices and line-ups can change without notice.
+            )}
           </p>
         </div>
       ) : (

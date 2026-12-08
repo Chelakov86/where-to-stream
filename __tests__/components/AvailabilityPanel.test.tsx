@@ -28,7 +28,7 @@ describe('AvailabilityPanel', () => {
     expect(screen.getByText('Free & ad-supported · No subscription needed')).toBeInTheDocument();
     expect(screen.queryByText('Rent · One-off payment')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'View watch options on TMDB (opens in a new tab)' })
+      screen.getByRole('link', { name: 'View all options on TMDB (opens in a new tab)' })
     ).toHaveAttribute('href', 'https://example.com/watch/us');
   });
 
@@ -36,11 +36,14 @@ describe('AvailabilityPanel', () => {
     render(<AvailabilityPanel title={mockMovie} country="US" services={[8]} />);
 
     expect(screen.getByRole('status')).toHaveTextContent('Included in your services');
-    const netflix = screen.getByText('Netflix').closest('li')!;
-    expect(within(netflix).getByText('(one of your services)')).toBeInTheDocument();
+    const netflix = screen.getByRole('link', {
+      name: 'Netflix (one of your services) (view watch options on TMDB, opens in a new tab)',
+    });
+    expect(netflix).toHaveClass('border-success/40', 'bg-success/10');
+    expect(netflix.querySelector('svg.lucide-check')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('lists all offer groups as information with one shared, keyboard-accessible TMDB action', async () => {
+  it('links every offer and the attribution footer to the active country watch options', async () => {
     const user = userEvent.setup();
     const watchLink = 'https://www.themoviedb.org/movie/550-fight-club/watch?locale=US';
     const title = {
@@ -49,11 +52,9 @@ describe('AvailabilityPanel', () => {
         ...mockMovie.availability,
         US: {
           ...mockMovie.availability.US,
-          ...mockMovie.availability.DE,
-          countryCode: 'US',
           watchLink,
-          flatrate: mockMovie.availability.US.flatrate,
-          free: mockMovie.availability.US.free,
+          rent: mockMovie.availability.DE.rent,
+          buy: mockMovie.availability.DE.buy,
         },
       },
     };
@@ -62,27 +63,35 @@ describe('AvailabilityPanel', () => {
     for (const name of ['Stream with a subscription', 'Free & ad-supported', 'Rent', 'Buy']) {
       expect(screen.getByRole('heading', { name: new RegExp(name) })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('listitem')).toHaveLength(5);
-    for (const item of screen.getAllByRole('listitem')) {
-      expect(within(item).queryByRole('link')).not.toBeInTheDocument();
-      expect(item.querySelector('[tabindex]')).toBeNull();
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(5);
+    const chips = items.map((item) =>
+      within(item).getByRole('link', { name: /view watch options on TMDB, opens in a new tab/ })
+    );
+    for (const chip of chips) {
+      expect(chip).toHaveClass('min-h-11');
+      expect(chip.querySelector('svg.lucide-arrow-up-right')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
     }
-    const action = screen.getByRole('link', {
-      name: 'View watch options on TMDB (opens in a new tab)',
+    const attribution = screen.getByText(/^Availability data from TMDB/).parentElement!;
+    const action = within(attribution).getByRole('link', {
+      name: 'View all options on TMDB (opens in a new tab)',
     });
-    expect(action).toHaveAttribute('href', watchLink);
-    expect(action).toHaveAttribute('target', '_blank');
-    expect(action).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(action).toHaveTextContent('View watch options on TMDB (opens in a new tab)');
-    expect(within(action).getByText('(opens in a new tab)')).toHaveClass('sr-only');
-    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getAllByRole('link')).toHaveLength(6);
+    for (const link of [...chips, action]) {
+      expect(link).toHaveAttribute('href', watchLink);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
     await user.tab();
+    for (const chip of chips) {
+      await user.tab();
+      expect(chip).toHaveFocus();
+    }
     await user.tab();
     expect(action).toHaveFocus();
-    const activated = jest.fn((event: MouseEvent) => event.preventDefault());
-    action.addEventListener('click', activated);
-    await user.keyboard('{Enter}');
-    expect(activated).toHaveBeenCalledTimes(1);
   });
 
   it('keeps provider information without inventing an action when the country has no URL', () => {
@@ -101,8 +110,10 @@ describe('AvailabilityPanel', () => {
     );
     expect(screen.getByText('Netflix')).toBeInTheDocument();
     expect(screen.getByText('(one of your services)')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /TMDB|Watch on/i })).not.toBeInTheDocument();
-    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    for (const item of screen.getAllByRole('listitem')) {
+      expect(item.querySelector('a, [tabindex], svg.lucide-arrow-up-right')).toBeNull();
+    }
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('renders priority-based smart trigger copy counting only other countries', () => {
