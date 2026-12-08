@@ -28,35 +28,102 @@ test.describe('Title page', () => {
     await expect(titlePage.verdict).toContainText('Free to watch');
     await expect(titlePage.availability).toContainText('Stream with a subscription');
     await expect(titlePage.provider('Netflix')).toBeVisible();
-    await expect(titlePage.provider('Netflix').getByRole('link')).toHaveCount(0);
     await expect(titlePage.watchOptionsLink).toHaveAttribute('href', WATCH_LINK);
     await expect(titlePage.watchOptionsLink).toHaveAttribute('target', '_blank');
-    await expect(titlePage.watchOptionsLink.getByText('(opens in a new tab)')).toHaveClass(
-      /sr-only/
-    );
   });
 
-  test('keeps the TMDB action inside the panel on narrow screens', async ({ titlePage, page }) => {
-    await page.setViewportSize({ width: 320, height: 740 });
+  test('opens the country watch options when a provider link is activated by keyboard', async ({
+    titlePage,
+    page,
+    context,
+  }) => {
+    await context.route(WATCH_LINK, (route) => route.fulfill({ body: 'TMDB watch options' }));
     await titlePage.gotoTitle('movie', 550);
-    await expect(titlePage.watchOptionsLink).toBeVisible();
-    const action = await titlePage.watchOptionsLink.boundingBox();
-    const panel = await titlePage.availability.boundingBox();
-    expect(action).not.toBeNull();
-    expect(panel).not.toBeNull();
-    expect(action!.x).toBeGreaterThanOrEqual(panel!.x);
-    expect(action!.x + action!.width).toBeLessThanOrEqual(panel!.x + panel!.width);
-    expect(
-      await titlePage.watchOptionsLink.evaluate((element) => getComputedStyle(element).whiteSpace)
-    ).toBe('normal');
+    const netflix = titlePage.provider('Netflix').getByRole('link', {
+      name: 'Netflix (view watch options on TMDB, opens in a new tab)',
+    });
+    await expect(netflix).toHaveAttribute('rel', 'noopener noreferrer');
+    const borderColor = await netflix.evaluate((element) => getComputedStyle(element).borderColor);
+    await netflix.hover();
+    await expect(netflix).not.toHaveCSS('border-color', borderColor);
+
+    await titlePage.compareButton.focus();
+    await page.keyboard.press('Tab');
+    await expect(netflix).toBeFocused();
+    await expect(netflix).toHaveCSS('outline-style', 'solid');
+    await expect(netflix).toHaveCSS('outline-width', '2px');
+    const [watchPage] = await Promise.all([
+      page.waitForEvent('popup'),
+      page.keyboard.press('Enter'),
+    ]);
+    await expect(watchPage).toHaveURL(WATCH_LINK);
+    await expect(page).toHaveURL('/title/movie/550');
   });
 
-  test('uses the country from the URL', async ({ titlePage }) => {
+  test.describe('on a narrow touch screen', () => {
+    test.use({ hasTouch: true, viewport: { width: 320, height: 740 } });
+
+    test('keeps watch links within the panel and offers a 44px provider target', async ({
+      titlePage,
+      page,
+      context,
+    }) => {
+      await context.route(WATCH_LINK, (route) => route.fulfill({ body: 'TMDB watch options' }));
+      await titlePage.gotoTitle('movie', 550);
+      const providerLink = titlePage.provider('Netflix').getByRole('link');
+      await expect(providerLink).toBeVisible();
+      await expect(titlePage.watchOptionsLink).toBeVisible();
+      const panel = (await titlePage.availability.boundingBox())!;
+      for (const link of [providerLink, titlePage.watchOptionsLink]) {
+        const bounds = (await link.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(panel.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(panel.x + panel.width);
+      }
+      expect((await providerLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      const [watchPage] = await Promise.all([page.waitForEvent('popup'), providerLink.tap()]);
+      await expect(watchPage).toHaveURL(WATCH_LINK);
+    });
+  });
+
+  test('uses the country and watch options from the URL', async ({ titlePage, page }) => {
+    const germanWatchLink = `${WATCH_LINK}?locale=DE`;
+    await mockTitleDetails(page, {
+      ...sampleTitleDetails,
+      availability: {
+        ...sampleTitleDetails.availability,
+        DE: { ...sampleTitleDetails.availability.DE, watchLink: germanWatchLink },
+      },
+    });
     await titlePage.gotoTitle('movie', 550, 'DE');
 
     await expect(titlePage.availabilityHeading).toHaveText('Where to watch in Germany');
     await expect(titlePage.verdict).toContainText('Rent or buy only');
     await expect(titlePage.verdict).toContainText('Available to rent or buy from Apple TV.');
+    const appleLinks = titlePage.provider('Apple TV').getByRole('link');
+    await expect(appleLinks).toHaveCount(2);
+    for (const link of await appleLinks.all()) {
+      await expect(link).toHaveAttribute('href', germanWatchLink);
+    }
+    await expect(titlePage.watchOptionsLink).toHaveAttribute('href', germanWatchLink);
+  });
+
+  test('shows provider information when the active country has no watch link', async ({
+    titlePage,
+    page,
+  }) => {
+    await mockTitleDetails(page, {
+      ...sampleTitleDetails,
+      availability: {
+        ...sampleTitleDetails.availability,
+        GB: { ...sampleTitleDetails.availability.GB, watchLink: undefined },
+      },
+    });
+    await titlePage.gotoTitle('movie', 550, 'GB');
+
+    await expect(titlePage.provider('Netflix')).toBeVisible();
+    await expect(titlePage.availability.getByRole('link')).toHaveCount(0);
+    await expect(titlePage.availability).toContainText('Availability data from TMDB / JustWatch.');
   });
 
   test('opens comparison dialog from unavailable CTA without leaving the title page', async ({
