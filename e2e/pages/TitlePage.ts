@@ -12,7 +12,8 @@ export class TitlePage extends BasePage {
   readonly availability: Locator;
   readonly availabilityHeading: Locator;
   readonly verdict: Locator;
-  readonly compareLink: Locator;
+  readonly compareButton: Locator;
+  readonly comparisonDialog: Locator;
   readonly castSection: Locator;
   readonly errorHeading: Locator;
   readonly retryButton: Locator;
@@ -26,7 +27,10 @@ export class TitlePage extends BasePage {
     this.availability = page.locator('section[aria-labelledby="availability-heading"]');
     this.availabilityHeading = page.locator('#availability-heading');
     this.verdict = this.availability.getByRole('status');
-    this.compareLink = this.availability.getByRole('link', { name: /^Compare \d+ countr/ });
+    this.compareButton = this.availability.getByRole('button', {
+      name: /^(On your services in|Stream in|Compare \d+ countr)/,
+    });
+    this.comparisonDialog = page.getByRole('dialog', { name: /: availability by country$/ });
     this.castSection = page.locator('section[aria-labelledby="cast-heading"]');
     this.errorHeading = page.getByRole('heading', {
       name: 'The service is temporarily unavailable',

@@ -1,11 +1,18 @@
-import React from 'react';
+'use client';
+
+import React, { useRef, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { ArrowUpRight, Check, Globe2 } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
+import CountryComparisonDialog from '@/app/components/CountryComparisonDialog';
 import CountryFlag from '@/app/components/CountryFlag';
 import { OfferKind, ProviderRef, TitleDetails } from '@/app/types';
-import { VerdictStatus, verdictFor } from '@/app/utils/availability';
+import {
+  ComparisonSummaryKind,
+  VerdictStatus,
+  summarizeOtherCountries,
+  verdictFor,
+} from '@/app/utils/availability';
 import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { pluralize } from '@/app/utils/format';
 import { cn } from '@/app/utils/cn';
@@ -31,6 +38,13 @@ export const VERDICT_CLASS: Record<VerdictStatus, string> = {
   paid: 'bg-muted text-muted-foreground border-border',
   unavailable: 'bg-destructive/15 text-destructive border-destructive/30',
   nodata: 'bg-muted text-muted-foreground border-border',
+};
+
+const COMPARE_BUTTON_CLASS: Record<ComparisonSummaryKind, string> = {
+  mine: 'border-success/40 bg-success/10 text-success hover:border-success/60 hover:bg-success/15 hover:text-success',
+  stream:
+    'border-primary/40 bg-primary/10 text-primary hover:border-primary/60 hover:bg-primary/15 hover:text-primary',
+  all: '',
 };
 
 const ProviderList: React.FC<{
@@ -77,7 +91,7 @@ const ProviderList: React.FC<{
 
 /**
  * "Where to watch" section of a title page: a verdict for the user's country and
- * services, the offers grouped by kind, and a link to compare every country.
+ * services, the offers grouped by kind, and an in-page dialog to compare every country.
  */
 const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
   title,
@@ -85,11 +99,20 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
   services,
   returnTo,
 }) => {
+  const [compareOpen, setCompareOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
   const verdict = verdictFor(title.availability, country, services);
   const entry = verdict.entry;
-  const countryCount = Object.keys(title.availability).length;
+  const otherSummary = summarizeOtherCountries(title.availability, country, services);
+  const countryCount = otherSummary.totalCountries;
   const returnQuery = returnTo ? `&returnTo=${encodeURIComponent(returnTo)}` : '';
   const compareHref = `/title/${title.type}/${title.id}/countries?country=${country}${returnQuery}`;
+
+  const openComparison = (event: React.MouseEvent<HTMLButtonElement>) => {
+    triggerRef.current = event.currentTarget;
+    setCompareOpen(true);
+  };
 
   return (
     <section
@@ -106,13 +129,22 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
           <CountryFlag code={country} />
         </h2>
         {countryCount > 0 && (
-          <Link
-            href={compareHref}
-            className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline"
+          <Button
+            type="button"
+            variant="outline"
+            aria-haspopup="dialog"
+            onClick={openComparison}
+            className={cn(
+              'h-auto min-h-10 max-w-full whitespace-normal text-left',
+              COMPARE_BUTTON_CLASS[otherSummary.kind]
+            )}
           >
-            <Globe2 className="size-4" aria-hidden="true" />
-            Compare {pluralize(countryCount, 'country', 'countries')}
-          </Link>
+            <Globe2
+              className={cn('size-4', otherSummary.kind === 'all' && 'text-primary')}
+              aria-hidden="true"
+            />
+            {otherSummary.label}
+          </Button>
         )}
       </div>
 
@@ -159,10 +191,8 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
       ) : (
         <div className="mt-4">
           {countryCount > 0 ? (
-            <Button asChild variant="outline">
-              <Link href={compareHref}>
-                See the {pluralize(countryCount, 'country', 'countries')} that carry it
-              </Link>
+            <Button type="button" variant="outline" aria-haspopup="dialog" onClick={openComparison}>
+              See the {pluralize(countryCount, 'country', 'countries')} that carry it
             </Button>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -170,6 +200,18 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
             </p>
           )}
         </div>
+      )}
+
+      {countryCount > 0 && (
+        <CountryComparisonDialog
+          open={compareOpen}
+          onOpenChange={setCompareOpen}
+          title={title}
+          country={country}
+          services={services}
+          fullPageHref={compareHref}
+          returnFocusRef={triggerRef}
+        />
       )}
     </section>
   );

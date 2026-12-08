@@ -62,13 +62,13 @@ The search page and the app header:
 
 ### TitlePage
 
-`gotoTitle(type, id, country?)`, `verdict`, `availabilityHeading`, `providerLink(name)`,
-`saveButton`, `compareLink`, `castSection`, error state.
+`gotoTitle(type, id, country?)`, `verdict`, `availabilityHeading`, `provider(name)`,
+`saveButton`, `compareButton`, `comparisonDialog`, `castSection`, error state.
 
 ### CountriesPage
 
 `gotoCountries(type, id, country?)`, `countryNames` (in display order), `card(name)`,
-`pinButton(name)`, `filterInput`, `onMyServicesButton`.
+`pinButton(name)`, `filterInput`, `streamFreeButton`, `onMyServicesButton`.
 
 ### SavedPage
 

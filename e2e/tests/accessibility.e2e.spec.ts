@@ -68,6 +68,28 @@ test.describe('Accessibility', () => {
     await expect(titlePage.verdict).toBeVisible();
   });
 
+  test('traps focus in the country comparison dialog and returns focus on close', async ({
+    titlePage,
+    page,
+  }) => {
+    await titlePage.gotoTitle('movie', 550);
+    await titlePage.compareButton.click();
+
+    const dialog = titlePage.comparisonDialog;
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAccessibleDescription(/Listed in 3 countries/);
+    await expect(dialog.getByLabel('Filter countries')).toBeFocused();
+
+    await page.keyboard.press('Shift+Tab');
+    const staysInside = await dialog.evaluate((el) => el.contains(document.activeElement));
+    expect(staysInside).toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(titlePage.compareButton).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
   test('names the country picker dialog and search combobox', async ({ homePage, page }) => {
     await homePage.countryButton.click();
 

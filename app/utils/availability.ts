@@ -6,8 +6,10 @@
  */
 
 import { AvailabilityByCountry, CountryAvailability, ProviderRef } from '@/app/types';
+import { pluralize } from '@/app/utils/format';
 
 export type VerdictStatus = 'mine' | 'free' | 'stream' | 'paid' | 'unavailable' | 'nodata';
+export type ComparisonSummaryKind = 'mine' | 'stream' | 'all';
 
 export interface Verdict {
   status: VerdictStatus;
@@ -17,7 +19,22 @@ export interface Verdict {
   entry: CountryAvailability | null;
 }
 
+export interface OtherCountriesSummary {
+  kind: ComparisonSummaryKind;
+  totalCountries: number;
+  onMyServicesCount: number;
+  streamableCount: number;
+  label: string;
+}
+
 const names = (providers: ProviderRef[]) => providers.map((p) => p.name).join(', ');
+
+/**
+ * Whether a country entry has at least one subscription or free streaming offer.
+ */
+export function hasStreamingOffer(entry: CountryAvailability): boolean {
+  return entry.flatrate.length > 0 || entry.free.length > 0;
+}
 
 /**
  * Returns the providers in an entry that stream the title on one of the user's services.
@@ -27,6 +44,62 @@ export function providersOnMyServices(
   serviceIds: number[]
 ): ProviderRef[] {
   return [...entry.flatrate, ...entry.free].filter((p) => serviceIds.includes(p.id));
+}
+
+/**
+ * Summarizes availability across other countries (excluding the user's active country)
+ * using priority-based copy: on user's services → streamable (flatrate/free) → total fallback.
+ *
+ * @param availability - Availability keyed by country code
+ * @param country - The user's active country code
+ * @param serviceIds - Provider IDs the user subscribes to
+ */
+export function summarizeOtherCountries(
+  availability: AvailabilityByCountry,
+  country: string,
+  serviceIds: number[]
+): OtherCountriesSummary {
+  const home = country.toUpperCase();
+  const entries = Object.entries(availability);
+  const totalCountries = entries.length;
+  let onMyServicesCount = 0;
+  let streamableCount = 0;
+
+  for (const [code, entry] of entries) {
+    if (code.toUpperCase() === home) continue;
+    if (serviceIds.length > 0 && providersOnMyServices(entry, serviceIds).length > 0) {
+      onMyServicesCount += 1;
+    }
+    if (hasStreamingOffer(entry)) {
+      streamableCount += 1;
+    }
+  }
+
+  if (onMyServicesCount > 0) {
+    return {
+      kind: 'mine',
+      totalCountries,
+      onMyServicesCount,
+      streamableCount,
+      label: `On your services in ${pluralize(onMyServicesCount, 'other country', 'others')}`,
+    };
+  }
+  if (streamableCount > 0) {
+    return {
+      kind: 'stream',
+      totalCountries,
+      onMyServicesCount,
+      streamableCount,
+      label: `Stream in ${pluralize(streamableCount, 'other country', 'other countries')}`,
+    };
+  }
+  return {
+    kind: 'all',
+    totalCountries,
+    onMyServicesCount,
+    streamableCount,
+    label: `Compare ${pluralize(totalCountries, 'country', 'countries')}`,
+  };
 }
 
 /**

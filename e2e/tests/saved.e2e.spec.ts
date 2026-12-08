@@ -62,7 +62,8 @@ test.describe('Saved titles', () => {
     );
     await expect(titlePage.backLink).toHaveText('Back to saved');
 
-    await titlePage.compareLink.click();
+    await titlePage.compareButton.click();
+    await titlePage.comparisonDialog.getByRole('link', { name: 'Open full page' }).click();
     await expect(countriesPage.heading).toHaveText('Fight Club: availability by country');
     await countriesPage.backLink.click();
     await expect(titlePage.backLink).toHaveText('Back to saved');

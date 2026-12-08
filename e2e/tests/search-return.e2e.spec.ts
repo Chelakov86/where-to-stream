@@ -27,7 +27,8 @@ for (const compare of [false, true]) {
     await card.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fight Club');
     if (compare) {
-      await page.getByRole('link', { name: 'Compare 3 countries' }).click();
+      await page.getByRole('button', { name: 'Stream in 2 other countries' }).click();
+      await page.getByRole('dialog').getByRole('link', { name: 'Open full page' }).click();
       await page.getByRole('link', { name: 'Back to title' }).click();
     }
     await page.getByRole('link', { name: 'Back to search' }).click();

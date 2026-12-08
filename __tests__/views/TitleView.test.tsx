@@ -149,7 +149,8 @@ describe('return navigation', () => {
         '/saved?country=DE'
       );
       if (ok) {
-        expect(screen.getByRole('link', { name: /^Compare/ })).toHaveAttribute(
+        await userEvent.click(screen.getByRole('button', { name: 'Stream in 1 other country' }));
+        expect(screen.getByRole('link', { name: 'Open full page' })).toHaveAttribute(
           'href',
           expect.stringContaining('returnTo=%2Fsaved%3Fcountry%3DDE')
         );
