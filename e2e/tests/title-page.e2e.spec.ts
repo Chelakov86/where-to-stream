@@ -21,6 +21,65 @@ test.describe('Title page', () => {
     await expect(titlePage.trailerLink.getByText('(opens in a new tab)')).toHaveClass(/sr-only/);
   });
 
+  test('renders 3:4 top-aligned cast portraits, missing-photo fallbacks, and 2-line character clamping without overflow', async ({
+    titlePage,
+    page,
+  }) => {
+    const longRole = 'Tyler Durden, Underground Soap Salesman and Fight Club Co-Founder';
+    await mockTitleDetails(page, {
+      ...sampleTitleDetails,
+      cast: [
+        sampleTitleDetails.cast[0],
+        { name: 'Brad Pitt', character: longRole },
+        { name: 'Helena Bonham Carter', character: 'Marla Singer' },
+        { name: 'Meat Loaf', character: 'Robert "Bob" Paulson' },
+        { name: 'Jared Leto', character: 'Angel Face' },
+        { name: 'Zach Grenier', character: 'Richard Chesler' },
+      ],
+    });
+
+    await titlePage.gotoTitle('movie', 550);
+    await titlePage.waitForTitle();
+
+    const cards = titlePage.castSection.getByRole('listitem');
+    await expect(cards).toHaveCount(6);
+
+    const firstImg = cards.nth(0).locator('img');
+    await expect(firstImg).toBeVisible();
+    await expect(firstImg).toHaveCSS('object-fit', 'cover');
+    await expect(firstImg).toHaveCSS('object-position', '50% 0%');
+
+    const fallbackCard = cards.nth(1);
+    await expect(fallbackCard.locator('img')).toHaveCount(0);
+    const fallbackPlaceholder = fallbackCard.locator('[aria-hidden="true"]').first();
+    await expect(fallbackPlaceholder).toBeVisible();
+    await expect(fallbackPlaceholder.locator('svg')).toBeVisible();
+
+    const roleText = fallbackCard.getByText(longRole);
+    await expect(roleText).toHaveCSS('-webkit-line-clamp', '2');
+    await expect(roleText).toHaveCSS('overflow', 'hidden');
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 768, height: 1024 },
+      { width: 375, height: 667 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+
+      const frameBox = (await cards.nth(0).locator('> div').boundingBox())!;
+      expect(frameBox.width / frameBox.height).toBeCloseTo(0.75, 1);
+
+      const secondCardBox = (await cards.nth(1).boundingBox())!;
+      const firstCardBox = (await cards.nth(0).boundingBox())!;
+      expect(Math.abs(firstCardBox.width - secondCardBox.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(firstCardBox.height - secondCardBox.height)).toBeLessThanOrEqual(2);
+    }
+  });
+
   test('shows where to watch in the user country', async ({ titlePage }) => {
     await titlePage.gotoTitle('movie', 550);
 

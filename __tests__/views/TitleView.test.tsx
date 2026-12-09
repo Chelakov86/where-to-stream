@@ -111,6 +111,53 @@ describe('TitleView', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
+
+  it('frames cast portraits at 3:4 top-aligned, shows an aria-hidden fallback when absent, and clamps character names', async () => {
+    const longRole = 'Tyler Durden, Underground Soap Salesman and Anarchy Organizer';
+    mockFetch({
+      ok: true,
+      body: {
+        ...mockMovie,
+        cast: [
+          {
+            name: 'Edward Norton',
+            character: 'Narrator',
+            profileUrl: 'https://image.tmdb.org/t/p/w185/norton.jpg',
+          },
+          {
+            name: 'Brad Pitt',
+            character: longRole,
+          },
+        ],
+      },
+    });
+    render(<TitleView type="movie" id={550} />);
+
+    const castSection = await screen.findByRole('region', { name: 'Cast' });
+    const items = within(castSection).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+
+    const [withPhoto, withoutPhoto] = items;
+
+    const photoImage = withPhoto.querySelector('img');
+    expect(photoImage).toHaveAttribute('src', 'https://image.tmdb.org/t/p/w185/norton.jpg');
+    expect(photoImage).toHaveAttribute('alt', '');
+    expect(photoImage).toHaveClass('object-cover', 'object-top');
+    expect(photoImage?.parentElement).toHaveClass('aspect-[3/4]');
+    expect(withPhoto.querySelector('svg')).not.toBeInTheDocument();
+    expect(within(withPhoto).getByText('Narrator')).toHaveClass('line-clamp-2');
+
+    expect(withoutPhoto.querySelector('img')).not.toBeInTheDocument();
+    const fallbackFrame = withoutPhoto.firstElementChild;
+    expect(fallbackFrame).toHaveClass('aspect-[3/4]');
+    const fallbackPlaceholder = fallbackFrame?.firstElementChild;
+    expect(fallbackPlaceholder).toHaveAttribute('aria-hidden', 'true');
+    const fallbackIcon = fallbackPlaceholder?.querySelector('svg');
+    expect(fallbackIcon).toBeInTheDocument();
+    expect(fallbackIcon).toHaveAttribute('aria-hidden', 'true');
+    expect(withoutPhoto).toHaveTextContent(`Brad Pitt${longRole}`);
+    expect(within(withoutPhoto).getByText(longRole)).toHaveClass('line-clamp-2');
+  });
 });
 
 describe('return navigation', () => {

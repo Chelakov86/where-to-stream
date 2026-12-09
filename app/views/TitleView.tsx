@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { returnLabel, safeSearchReturn } from '@/app/utils/searchPageState';
-import { ArrowLeft, Bookmark, BookmarkCheck, ChevronDown, Play, Star } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronDown, Play, Star, User } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import RequestError from '@/app/components/RequestError';
 import AvailabilityPanel, { VERDICT_CLASS } from '@/app/components/AvailabilityPanel';
@@ -240,21 +240,28 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
                 {title.cast.map((member) => (
                   <li
                     key={`${member.name}-${member.character}`}
-                    className="rounded-lg border border-border bg-card p-2 shadow-sm"
+                    className="min-w-0 rounded-lg border border-border bg-card p-2 shadow-sm"
                   >
-                    <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-muted">
-                      {member.profileUrl && (
+                    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-muted">
+                      {member.profileUrl ? (
                         <Image
                           src={member.profileUrl}
                           alt=""
                           fill
                           sizes="10rem"
-                          className="object-cover"
+                          className="object-cover object-top"
                         />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="flex h-full w-full items-center justify-center text-muted-foreground/60"
+                        >
+                          <User className="size-10 stroke-[1.5]" aria-hidden="true" />
+                        </div>
                       )}
                     </div>
                     <p className="mt-2 truncate text-sm font-medium">{member.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{member.character}</p>
+                    <p className="line-clamp-2 text-xs text-muted-foreground">{member.character}</p>
                   </li>
                 ))}
               </ul>
