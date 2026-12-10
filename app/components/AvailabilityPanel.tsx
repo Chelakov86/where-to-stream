@@ -15,6 +15,7 @@ import {
 } from '@/app/utils/availability';
 import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { pluralize } from '@/app/utils/format';
+import { providerLinkDescription, resolveProviderLink } from '@/app/utils/providerLinks';
 import { cn } from '@/app/utils/cn';
 
 interface AvailabilityPanelProps {
@@ -50,16 +51,19 @@ const COMPARE_BUTTON_CLASS: Record<ComparisonSummaryKind, string> = {
 const ProviderList: React.FC<{
   providers: ProviderRef[];
   services: number[];
+  titleName: string;
+  country: string;
   watchLink?: string;
-}> = ({ providers, services, watchLink }) => (
+}> = ({ providers, services, titleName, country, watchLink }) => (
   <ul className="flex flex-wrap gap-2">
     {providers.map((provider) => {
       const mine = services.includes(provider.id);
+      const target = resolveProviderLink(provider, titleName, country, watchLink);
       const className = cn(
         'flex min-h-11 items-center gap-2 rounded-lg border px-2.5 py-1.5',
         mine ? 'border-success/40 bg-success/10' : 'border-border bg-card',
-        watchLink && 'transition-colors',
-        watchLink &&
+        target && 'transition-colors',
+        target &&
           (mine
             ? 'hover:border-success/60 hover:bg-success/15 focus-visible:border-success/60 focus-visible:bg-success/15'
             : 'hover:border-primary/60 hover:bg-accent focus-visible:border-primary/60 focus-visible:bg-accent')
@@ -88,14 +92,14 @@ const ProviderList: React.FC<{
       );
       return (
         <li key={provider.id} className="max-w-full">
-          {watchLink ? (
-            <a href={watchLink} target="_blank" rel="noopener noreferrer" className={className}>
+          {target ? (
+            <a href={target.url} target="_blank" rel="noopener noreferrer" className={className}>
               {content}
               <ArrowUpRight
                 className="size-3.5 shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <span className="sr-only">(view watch options on TMDB, opens in a new tab)</span>
+              <span className="sr-only">{providerLinkDescription(provider.name, target.kind)}</span>
             </a>
           ) : (
             <span className={className}>{content}</span>
@@ -187,6 +191,8 @@ const AvailabilityPanel: React.FC<AvailabilityPanelProps> = ({
                 <ProviderList
                   providers={entry[group.key]}
                   services={services}
+                  titleName={title.title}
+                  country={country}
                   watchLink={entry.watchLink}
                 />
               </div>

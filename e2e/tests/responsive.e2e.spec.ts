@@ -142,7 +142,7 @@ test.describe('Responsive Design', () => {
     await expect(titlePage.verdict).toBeVisible();
   });
 
-  test('opens country watch options and retains comparison context', async ({
+  test('opens country watch options and direct provider links while retaining comparison context', async ({
     countriesPage,
     page,
     context,
@@ -152,17 +152,25 @@ test.describe('Responsive Design', () => {
     await page.addInitScript(() => localStorage.setItem('wts.services', '[8]'));
     const usLink = `${WATCH_LINK}?locale=US`;
     const deLink = `${WATCH_LINK}?locale=DE`;
+    const indieStream = { id: 99999, name: 'Indie Stream' };
     await mockTitleDetails(page, {
       ...sampleTitleDetails,
       availability: {
         US: { ...sampleTitleDetails.availability.US, watchLink: usLink },
         DE: { ...sampleTitleDetails.availability.DE, watchLink: deLink },
-        GB: { ...sampleTitleDetails.availability.GB, watchLink: undefined },
+        GB: {
+          ...sampleTitleDetails.availability.GB,
+          watchLink: undefined,
+          flatrate: [...sampleTitleDetails.availability.GB.flatrate, indieStream],
+        },
       },
     });
     // Keep external navigation deterministic; the app only promises the supplied destination.
     await context.route('https://www.themoviedb.org/**', (route) =>
       route.fulfill({ contentType: 'text/html', body: '<h1>TMDB watch options</h1>' })
+    );
+    await context.route('https://www.netflix.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Netflix Search</h1>' })
     );
     const returnTo = '/?q=fight&type=movie&page=2&country=US';
     await page.goto(
@@ -170,15 +178,29 @@ test.describe('Responsive Design', () => {
     );
     await expect(countriesPage.heading).toHaveText('Fight Club: availability by country');
     const originalUrl = page.url();
+    const germany = countriesPage.card('Germany');
     await expect(
-      countriesPage.card('Germany').getByRole('link', { name: /View watch options on TMDB/ })
-    ).toHaveAttribute('href', deLink);
+      germany.getByRole('link', { name: 'Apple TV (search on Apple TV, opens in a new tab)' })
+    ).toHaveCount(2);
+    await expect(
+      germany
+        .getByRole('link', { name: 'Apple TV (search on Apple TV, opens in a new tab)' })
+        .first()
+    ).toHaveAttribute('href', 'https://tv.apple.com/de/search?term=Fight%20Club');
+    await expect(germany.getByRole('link', { name: /View watch options on TMDB/ })).toHaveAttribute(
+      'href',
+      deLink
+    );
     const uk = countriesPage.card('United Kingdom');
     await expect(
       uk.getByText('Watch options link unavailable for the United Kingdom.')
     ).toBeVisible();
-    await expect(uk.getByRole('link')).toHaveCount(0);
-    await expect(uk).toContainText('Netflix');
+    await expect(uk.getByRole('link', { name: /View watch options on TMDB/ })).toHaveCount(0);
+    await expect(
+      uk.getByRole('link', { name: 'Netflix (search on Netflix, opens in a new tab)' })
+    ).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+    await expect(uk.getByText('Indie Stream', { exact: true })).toBeVisible();
+    await expect(uk.getByRole('link', { name: /Indie Stream/ })).toHaveCount(0);
 
     const pin = countriesPage.pinButton('United Kingdom');
     if (isMobile) await pin.tap();
@@ -189,6 +211,18 @@ test.describe('Responsive Design', () => {
     const pins = await page.evaluate(() => localStorage.getItem('wts.pinnedCountries'));
     await countriesPage.filterInput.fill('United');
     await countriesPage.onMyServicesButton.click();
+    const usCard = countriesPage.card('United States');
+    const usNetflix = usCard.getByRole('link', {
+      name: 'Netflix (search on Netflix, opens in a new tab)',
+    });
+    const usTubi = usCard.getByRole('link', {
+      name: 'Tubi (search on Tubi, opens in a new tab)',
+    });
+    await expect(usNetflix).toHaveAttribute(
+      'href',
+      'https://www.netflix.com/search?q=Fight%20Club'
+    );
+    await expect(usTubi).toHaveAttribute('href', 'https://tubitv.com/search/Fight%20Club');
     const link = page.getByRole('link', {
       name: 'View watch options on TMDB for the United States (opens in a new tab)',
     });
@@ -199,9 +233,16 @@ test.describe('Responsive Design', () => {
     expect(bounds!.height).toBeGreaterThanOrEqual(44);
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(isMobile ? 320 : 900);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    ).toBeLessThanOrEqual(0);
     if (!isMobile) {
-      // Tab from the independent pin control to the watch-options link.
+      // Tab from the pin control through direct provider links to the watch-options link.
       await countriesPage.pinButton('United States').focus();
+      await page.keyboard.press('Tab');
+      await expect(usNetflix).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(usTubi).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(link).toBeFocused();
     }

@@ -91,16 +91,20 @@ test.describe('Title page', () => {
     await expect(titlePage.watchOptionsLink).toHaveAttribute('target', '_blank');
   });
 
-  test('opens the country watch options when a provider link is activated by keyboard', async ({
+  test('opens the direct streaming service when a provider link is activated by keyboard', async ({
     titlePage,
     page,
     context,
   }) => {
-    await context.route(WATCH_LINK, (route) => route.fulfill({ body: 'TMDB watch options' }));
+    const netflixSearchUrl = 'https://www.netflix.com/search?q=Fight%20Club';
+    await context.route('https://www.netflix.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Netflix Search</h1>' })
+    );
     await titlePage.gotoTitle('movie', 550);
     const netflix = titlePage.provider('Netflix').getByRole('link', {
-      name: 'Netflix (view watch options on TMDB, opens in a new tab)',
+      name: 'Netflix (search on Netflix, opens in a new tab)',
     });
+    await expect(netflix).toHaveAttribute('href', netflixSearchUrl);
     await expect(netflix).toHaveAttribute('rel', 'noopener noreferrer');
     const borderColor = await netflix.evaluate((element) => getComputedStyle(element).borderColor);
     await netflix.hover();
@@ -115,7 +119,7 @@ test.describe('Title page', () => {
       page.waitForEvent('popup'),
       page.keyboard.press('Enter'),
     ]);
-    await expect(watchPage).toHaveURL(WATCH_LINK);
+    await expect(watchPage).toHaveURL(netflixSearchUrl);
     await expect(page).toHaveURL('/title/movie/550');
   });
 
@@ -127,7 +131,10 @@ test.describe('Title page', () => {
       page,
       context,
     }) => {
-      await context.route(WATCH_LINK, (route) => route.fulfill({ body: 'TMDB watch options' }));
+      const netflixSearchUrl = 'https://www.netflix.com/search?q=Fight%20Club';
+      await context.route('https://www.netflix.com/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<h1>Netflix Search</h1>' })
+      );
       await titlePage.gotoTitle('movie', 550);
       const providerLink = titlePage.provider('Netflix').getByRole('link');
       await expect(providerLink).toBeVisible();
@@ -141,47 +148,73 @@ test.describe('Title page', () => {
       expect((await providerLink.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
       const [watchPage] = await Promise.all([page.waitForEvent('popup'), providerLink.tap()]);
-      await expect(watchPage).toHaveURL(WATCH_LINK);
+      await expect(watchPage).toHaveURL(netflixSearchUrl);
     });
   });
 
   test('uses the country and watch options from the URL', async ({ titlePage, page }) => {
     const germanWatchLink = `${WATCH_LINK}?locale=DE`;
+    const indieStream = { id: 99999, name: 'Indie Stream' };
     await mockTitleDetails(page, {
       ...sampleTitleDetails,
       availability: {
         ...sampleTitleDetails.availability,
-        DE: { ...sampleTitleDetails.availability.DE, watchLink: germanWatchLink },
+        DE: {
+          ...sampleTitleDetails.availability.DE,
+          watchLink: germanWatchLink,
+          rent: [...sampleTitleDetails.availability.DE.rent, indieStream],
+        },
       },
     });
     await titlePage.gotoTitle('movie', 550, 'DE');
 
     await expect(titlePage.availabilityHeading).toHaveText('Where to watch in Germany');
     await expect(titlePage.verdict).toContainText('Rent or buy only');
-    await expect(titlePage.verdict).toContainText('Available to rent or buy from Apple TV.');
+    await expect(titlePage.verdict).toContainText(
+      'Available to rent or buy from Apple TV, Indie Stream.'
+    );
     const appleLinks = titlePage.provider('Apple TV').getByRole('link');
     await expect(appleLinks).toHaveCount(2);
     for (const link of await appleLinks.all()) {
-      await expect(link).toHaveAttribute('href', germanWatchLink);
+      await expect(link).toHaveAttribute(
+        'href',
+        'https://tv.apple.com/de/search?term=Fight%20Club'
+      );
     }
+    await expect(
+      titlePage.provider('Indie Stream').getByRole('link', {
+        name: 'Indie Stream (view watch options on TMDB, opens in a new tab)',
+      })
+    ).toHaveAttribute('href', germanWatchLink);
     await expect(titlePage.watchOptionsLink).toHaveAttribute('href', germanWatchLink);
   });
 
-  test('shows provider information when the active country has no watch link', async ({
+  test('keeps mapped providers directly linked and leaves unmapped providers unlinked when the active country has no watch link', async ({
     titlePage,
     page,
   }) => {
+    const indieStream = { id: 99999, name: 'Indie Stream' };
     await mockTitleDetails(page, {
       ...sampleTitleDetails,
       availability: {
         ...sampleTitleDetails.availability,
-        GB: { ...sampleTitleDetails.availability.GB, watchLink: undefined },
+        GB: {
+          ...sampleTitleDetails.availability.GB,
+          watchLink: undefined,
+          flatrate: [...sampleTitleDetails.availability.GB.flatrate, indieStream],
+        },
       },
     });
     await titlePage.gotoTitle('movie', 550, 'GB');
 
-    await expect(titlePage.provider('Netflix')).toBeVisible();
-    await expect(titlePage.availability.getByRole('link')).toHaveCount(0);
+    await expect(
+      titlePage.provider('Netflix').getByRole('link', {
+        name: 'Netflix (search on Netflix, opens in a new tab)',
+      })
+    ).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+    await expect(titlePage.provider('Indie Stream')).toBeVisible();
+    await expect(titlePage.provider('Indie Stream').getByRole('link')).toHaveCount(0);
+    await expect(titlePage.watchOptionsLink).toHaveCount(0);
     await expect(titlePage.availability).toContainText('Availability data from TMDB / JustWatch.');
   });
 
@@ -403,6 +436,22 @@ test.describe('Country comparison', () => {
 
     const countryNames = dialog.locator('ul > li').getByRole('heading', { level: 3 });
     await expect(countryNames).toHaveText(['United States', 'Germany', 'United Kingdom']);
+
+    const dialogUsCard = dialog
+      .locator('ul > li')
+      .filter({ has: page.getByRole('heading', { name: 'United States', exact: true }) });
+    await expect(
+      dialogUsCard.getByRole('link', { name: 'Netflix (search on Netflix, opens in a new tab)' })
+    ).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+
+    const dialogDeCard = dialog
+      .locator('ul > li')
+      .filter({ has: page.getByRole('heading', { name: 'Germany', exact: true }) });
+    await expect(
+      dialogDeCard
+        .getByRole('link', { name: 'Apple TV (search on Apple TV, opens in a new tab)' })
+        .first()
+    ).toHaveAttribute('href', 'https://tv.apple.com/de/search?term=Fight%20Club');
 
     const streamFree = dialog.getByRole('button', { name: 'Stream / Free only' });
     await streamFree.click();
