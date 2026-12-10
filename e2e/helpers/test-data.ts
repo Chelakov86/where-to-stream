@@ -122,8 +122,8 @@ export const sampleTitleDetails: TitleDetails = {
   runtime: 139,
   language: 'en',
   cast: [
-    { name: 'Edward Norton', character: 'Narrator', profileUrl: logo('norton') },
-    { name: 'Brad Pitt', character: 'Tyler Durden' },
+    { id: 819, name: 'Edward Norton', character: 'Narrator', profileUrl: logo('norton') },
+    { id: 287, name: 'Brad Pitt', character: 'Tyler Durden' },
   ],
   trailerUrl: 'https://www.youtube.com/watch?v=qtRKdVHc-cE',
   detectedCountry: null,

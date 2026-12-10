@@ -17,6 +17,8 @@ interface SearchBoxProps {
   country: string;
   returnTo?: string;
   onOpen?: () => void;
+  personId?: number;
+  personName?: string;
 }
 
 interface Option {
@@ -37,7 +39,15 @@ const LISTBOX_ID = 'search-suggestions';
  * suggests matching titles; with an empty field it offers recently viewed titles.
  * Choosing a suggestion opens that title.
  */
-const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnTo, onOpen }) => {
+const SearchBox: React.FC<SearchBoxProps> = ({
+  value,
+  onChange,
+  country,
+  returnTo,
+  onOpen,
+  personId,
+  personName,
+}) => {
   const router = useRouter();
   const [text, setText] = useState(value);
   const [open, setOpen] = useState(false);
@@ -48,8 +58,12 @@ const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnT
   const listRef = useRef<HTMLUListElement>(null);
   const [popup, setPopup] = useState({ above: false, maxHeight: 384 });
   const { autocompleteSuggestions, isLoading, handleAutocompleteRequest, clearAutocomplete } =
-    useAutocomplete();
+    useAutocomplete(undefined, personId);
   const { history, clearHistory } = useSearchHistory();
+
+  useEffect(() => {
+    clearAutocomplete();
+  }, [personId, clearAutocomplete]);
 
   // Follow external query changes (back/forward, reset) without fighting typing
   useEffect(() => {
@@ -205,7 +219,13 @@ const SearchBox: React.FC<SearchBoxProps> = ({ value, onChange, country, returnT
         onChange={(event) => handleInput(event.target.value)}
         onFocus={() => setOpen(true)}
         onKeyDown={handleKeyDown}
-        placeholder="Search a movie or series…"
+        placeholder={
+          personId
+            ? personName
+              ? `Filter ${personName}’s titles…`
+              : 'Filter this actor’s titles…'
+            : 'Search a movie or series…'
+        }
         aria-autocomplete="list"
         aria-expanded={expanded}
         aria-controls={LISTBOX_ID}

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Compass, SearchX, Sparkles } from 'lucide-react';
+import { Compass, SearchX, Sparkles, User, X } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import RequestError from '@/app/components/RequestError';
 import EmptyState from '@/app/components/EmptyState';
@@ -141,16 +141,27 @@ const SearchView: React.FC = () => {
 
   const currentPage = data?.page ?? effectiveState.page;
   const browsing = effectiveState.query === '';
+  const hasPerson = effectiveState.personId !== undefined;
+  const personLabel = effectiveState.personName || 'selected actor';
   const countryName = getCountryNameWithArticle(country);
   const onlyMine = effectiveState.mine && services.length > 0;
   const upstreamEmptyPage = data?.paginationScope === 'upstream' && data.totalPages > 1;
   const onlyMineEmpty = onlyMine && !data?.resultsTruncated && !upstreamEmptyPage;
-  const hasOtherFilters = effectiveState.type !== 'all' || activeFilterCount(effectiveState) > 0;
-  const heading = browsing
-    ? onlyMine
-      ? `Popular on your services in ${countryName}`
-      : `Popular in ${countryName}`
-    : `Results for “${effectiveState.query}”`;
+  const hasOtherFilters =
+    effectiveState.type !== 'all' || activeFilterCount(effectiveState) > 0 || hasPerson;
+  const heading = hasPerson
+    ? browsing
+      ? onlyMine
+        ? `Featuring ${personLabel} on your services in ${countryName}`
+        : `Featuring ${personLabel}`
+      : `Results for “${effectiveState.query}” featuring ${personLabel}`
+    : browsing
+      ? onlyMine
+        ? `Popular on your services in ${countryName}`
+        : `Popular in ${countryName}`
+      : `Results for “${effectiveState.query}”`;
+
+  const clearPerson = () => update({ personId: undefined, personName: undefined });
 
   const resetFiltersButton = (
     <Button
@@ -165,6 +176,8 @@ const SearchView: React.FC = () => {
           minRating: 0,
           language: '',
           mine: false,
+          personId: undefined,
+          personName: undefined,
         })
       }
     >
@@ -192,7 +205,9 @@ const SearchView: React.FC = () => {
           : hasOtherFilters
             ? `Only my services is active for ${countryName}. Show all services, try a different spelling, or loosen your other filters.`
             : `Only my services is active for ${countryName}. Show all services to see matches outside your subscriptions, or try a different spelling.`
-        : 'Try a different spelling, or loosen the year, rating and genre filters.';
+        : hasPerson
+          ? `No titles featuring ${personLabel} matched your current filters. Try loosening the filters or removing the actor filter.`
+          : 'Try a different spelling, or loosen the year, rating and genre filters.';
 
   const emptyAction = onlyMineEmpty ? (
     <>
@@ -223,6 +238,8 @@ const SearchView: React.FC = () => {
               country={country}
               returnTo={returnTo}
               onOpen={rememberPosition}
+              personId={effectiveState.personId}
+              personName={effectiveState.personName}
             />
           </div>
         </PageContainer>
@@ -234,7 +251,11 @@ const SearchView: React.FC = () => {
             id="results-heading"
             className="mb-4 flex items-center gap-2 font-display text-lg font-semibold"
           >
-            {browsing && <Sparkles className="size-4 text-primary" aria-hidden="true" />}
+            {hasPerson ? (
+              <User className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            ) : browsing ? (
+              <Sparkles className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            ) : null}
             {heading}
           </h2>
 
@@ -247,6 +268,20 @@ const SearchView: React.FC = () => {
             hasServices={services.length > 0}
             onChange={update}
           />
+
+          {hasPerson && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={clearPerson}
+                className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-primary/40 bg-primary/15 px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:border-primary/70 hover:bg-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                <span className="truncate">Featuring {personLabel}</span>
+                <X className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Remove filter</span>
+              </button>
+            </div>
+          )}
 
           <div className="mt-6" aria-live="polite" aria-busy={isLoading}>
             {error ? (

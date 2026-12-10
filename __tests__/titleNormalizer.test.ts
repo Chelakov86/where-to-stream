@@ -132,10 +132,11 @@ describe('normalizeTmdbMedia', () => {
 });
 
 describe('mapCast', () => {
-  it('maps credits into the app cast shape, capped at 12 members', () => {
+  it('maps credits into the app cast shape with TMDB person id, capped at 12 members', () => {
     const extras: TmdbDetailExtras = {
       credits: {
         cast: Array.from({ length: 15 }, (_, i) => ({
+          id: 100 + i,
           name: `Actor ${i}`,
           character: `Character ${i}`,
           profile_path: i === 0 ? '/actor0.jpg' : null,
@@ -147,19 +148,20 @@ describe('mapCast', () => {
 
     expect(cast).toHaveLength(12);
     expect(cast[0]).toEqual({
+      id: 100,
       name: 'Actor 0',
       character: 'Character 0',
       profileUrl: 'https://image.tmdb.org/t/p/w185/actor0.jpg',
     });
-    expect(cast[1]).toEqual({ name: 'Actor 1', character: 'Character 1' });
+    expect(cast[1]).toEqual({ id: 101, name: 'Actor 1', character: 'Character 1' });
   });
 
   it('defaults missing character names to an empty string', () => {
     const extras: TmdbDetailExtras = {
-      credits: { cast: [{ name: 'Actor', profile_path: null }] },
+      credits: { cast: [{ id: 42, name: 'Actor', profile_path: null }] },
     };
 
-    expect(mapCast(extras)[0].character).toBe('');
+    expect(mapCast(extras)[0]).toEqual({ id: 42, name: 'Actor', character: '' });
   });
 
   it('returns an empty array when there are no credits', () => {

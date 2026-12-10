@@ -4,6 +4,7 @@ import {
   searchTv,
   discoverMovies,
   discoverTv,
+  getPersonCombinedCredits,
   getWatchProviders,
   SearchMoviesParams,
   SearchTvParams,
@@ -70,6 +71,12 @@ const BROWSE_WATCH_MONETIZATION_TYPES = 'flatrate|free|ads|rent|buy';
 
 /** TMDB caps paging at 500 pages. */
 const MAX_PAGES = 500;
+
+/** TMDB TV genres excluded from actor filmographies (News and Talk shows). */
+const EXCLUDED_PERSON_GENRE_IDS = new Set([10763, 10767]);
+
+/** Matches credit character strings representing a "Self" appearance. */
+const SELF_APPEARANCE_PATTERN = /\b(self|himself|herself|themselves)\b/i;
 
 /**
  * Normalizes a TMDB search result to a consistent structure.
@@ -278,6 +285,58 @@ const hasLocalFilters = (params: SearchRequest): boolean =>
   params.minRating !== undefined ||
   Boolean(params.genreIds?.length || params.providerIds?.length);
 
+async function applyLocalFilters(
+  initialResults: NormalizedSearchResult[],
+  params: SearchRequest,
+  failOnProviderError: boolean
+): Promise<NormalizedSearchResult[]> {
+  let results = initialResults;
+
+  // TMDB search's language parameter localizes text; it cannot filter production language.
+  if (params.language) {
+    results = results.filter((r) => r.originalLanguage === params.language);
+  }
+
+  if (params.genreIds && params.genreIds.length > 0 && params.mode === 'full') {
+    results = results.filter((r) => r.genres?.some((g) => params.genreIds!.includes(g)));
+  }
+
+  if (params.yearFrom !== undefined || params.yearTo !== undefined) {
+    results = results.filter((r) => {
+      if (r.year === undefined) return false;
+      if (params.yearFrom !== undefined && r.year < params.yearFrom) return false;
+      if (params.yearTo !== undefined && r.year > params.yearTo) return false;
+      return true;
+    });
+  }
+
+  // Apply minRating filtering if requested
+  if (params.minRating !== undefined) {
+    results = results.filter((r) => r.rating !== undefined && r.rating >= params.minRating!);
+  }
+
+  // Apply inexpensive filters first and bound provider lookups for snapshots.
+  if (params.providerIds?.length) {
+    const matches: NormalizedSearchResult[] = [];
+    for (let offset = 0; offset < results.length; offset += FILTERED_SEARCH_CONCURRENCY) {
+      matches.push(
+        ...(await filterResultsByProvider(
+          results.slice(offset, offset + FILTERED_SEARCH_CONCURRENCY),
+          {
+            watchRegion: params.watchRegion,
+            providerIds: params.providerIds,
+            failOnError: failOnProviderError,
+          },
+          getWatchProviders
+        ))
+      );
+    }
+    results = matches;
+  }
+
+  return results;
+}
+
 /**
  * Searches titles by query, then applies the filters TMDB search can't.
  */
@@ -322,47 +381,7 @@ async function searchResults(params: SearchRequest, collectAll = false): Promise
     });
   }
 
-  // TMDB search's language parameter localizes text; it cannot filter production language.
-  if (params.language) {
-    results = results.filter((r) => r.originalLanguage === params.language);
-  }
-
-  if (params.genreIds && params.genreIds.length > 0 && params.mode === 'full') {
-    results = results.filter((r) => r.genres?.some((g) => params.genreIds!.includes(g)));
-  }
-
-  if (params.yearFrom !== undefined || params.yearTo !== undefined) {
-    results = results.filter((r) => {
-      if (r.year === undefined) return false;
-      if (params.yearFrom !== undefined && r.year < params.yearFrom) return false;
-      if (params.yearTo !== undefined && r.year > params.yearTo) return false;
-      return true;
-    });
-  }
-
-  // Apply minRating filtering if requested
-  if (params.minRating !== undefined) {
-    results = results.filter((r) => r.rating !== undefined && r.rating >= params.minRating!);
-  }
-
-  // Apply inexpensive filters first and bound provider lookups for snapshots.
-  if (params.providerIds?.length) {
-    const matches: NormalizedSearchResult[] = [];
-    for (let offset = 0; offset < results.length; offset += FILTERED_SEARCH_CONCURRENCY) {
-      matches.push(
-        ...(await filterResultsByProvider(
-          results.slice(offset, offset + FILTERED_SEARCH_CONCURRENCY),
-          {
-            watchRegion: params.watchRegion,
-            providerIds: params.providerIds,
-            failOnError: collectAll,
-          },
-          getWatchProviders
-        ))
-      );
-    }
-    results = matches;
-  }
+  results = await applyLocalFilters(results, params, collectAll);
 
   if (params.sort && params.sort !== 'relevance') {
     results = [...results].sort(SORTERS[params.sort]);
@@ -387,23 +406,92 @@ async function searchResults(params: SearchRequest, collectAll = false): Promise
   };
 }
 
+const queryMatchRank = (title: string, originalTitle: string, needle: string): number => {
+  const lowerTitle = title.toLowerCase();
+  const lowerOriginal = originalTitle.toLowerCase();
+  if (lowerTitle === needle || lowerOriginal === needle) return 0;
+  if (lowerTitle.startsWith(needle) || lowerOriginal.startsWith(needle)) return 1;
+  return 2;
+};
+
+/**
+ * Fetches a person's combined movie and TV cast credits, excludes Talk/News/Self
+ * appearances, deduplicates by media type and ID, and applies all search filters.
+ */
+async function buildPersonSnapshot(params: SearchRequest): Promise<SearchResponse> {
+  const credits = await getPersonCombinedCredits(params.personId!);
+  const seen = new Set<string>();
+  const queryRanks = new Map<string, number>();
+  const needle = params.query.toLowerCase();
+  const candidates: NormalizedSearchResult[] = [];
+
+  for (const credit of credits.cast ?? []) {
+    if (credit.adult) continue;
+    if (credit.media_type !== 'movie' && credit.media_type !== 'tv') continue;
+    const mediaType = credit.media_type;
+    if (params.type === 'movie' && mediaType !== 'movie') continue;
+    if (params.type === 'tv' && mediaType !== 'tv') continue;
+
+    const genreIds = credit.genre_ids ?? [];
+    if (genreIds.some((id) => EXCLUDED_PERSON_GENRE_IDS.has(id))) continue;
+    if (credit.character && SELF_APPEARANCE_PATTERN.test(credit.character)) continue;
+
+    const key = `${mediaType}:${credit.id}`;
+    if (seen.has(key)) continue;
+
+    const title = (mediaType === 'movie' ? credit.title : credit.name) ?? '';
+    const originalTitle =
+      (mediaType === 'movie' ? credit.original_title : credit.original_name) ?? '';
+    if (needle) {
+      if (!title.toLowerCase().includes(needle) && !originalTitle.toLowerCase().includes(needle)) {
+        continue;
+      }
+      queryRanks.set(key, queryMatchRank(title, originalTitle, needle));
+    }
+
+    seen.add(key);
+    candidates.push(normalizeTmdbResult(credit, mediaType, params.mode));
+  }
+
+  let results = await applyLocalFilters(candidates, params, true);
+
+  if (needle && (!params.sort || params.sort === 'relevance')) {
+    results = [...results].sort((a, b) => {
+      const rankDiff =
+        (queryRanks.get(`${a.type}:${a.id}`) ?? 2) - (queryRanks.get(`${b.type}:${b.id}`) ?? 2);
+      return rankDiff !== 0 ? rankDiff : SORTERS.popularity(a, b);
+    });
+  } else {
+    const sort: SortOption =
+      params.sort && params.sort !== 'relevance' ? params.sort : 'popularity';
+    results = [...results].sort(SORTERS[sort]);
+  }
+
+  return {
+    page: 1,
+    totalPages: Math.max(1, Math.ceil(results.length / FILTERED_SEARCH_PAGE_SIZE)),
+    totalResults: results.length,
+    results,
+  };
+}
+
 // Share one filtered snapshot across page requests and concurrent consumers.
 const pendingFilteredSearches = new Map<string, Promise<SearchResponse>>();
 
-async function search(params: SearchRequest): Promise<SearchResponse> {
-  const needsSnapshot =
-    hasLocalFilters(params) || Boolean(params.sort && params.sort !== 'relevance');
-  if (params.mode !== 'full' || !needsSnapshot) return searchResults(params);
-
+async function paginateSnapshot(
+  prefix: string,
+  params: SearchRequest,
+  buildSnapshot: () => Promise<SearchResponse>
+): Promise<SearchResponse> {
   const { page, ...snapshotParams } = params;
-  const key = `filtered-search:${JSON.stringify(
+  const key = `${prefix}:${JSON.stringify(
     Object.entries(snapshotParams).sort(([a], [b]) => a.localeCompare(b))
   )}`;
   let snapshot = getCache<SearchResponse>(key);
   if (!snapshot) {
     let pending = pendingFilteredSearches.get(key);
     if (!pending) {
-      pending = searchResults({ ...params, page: 1 }, true);
+      pending = buildSnapshot();
       pendingFilteredSearches.set(key, pending);
     }
     try {
@@ -422,6 +510,20 @@ async function search(params: SearchRequest): Promise<SearchResponse> {
   };
 }
 
+async function search(params: SearchRequest): Promise<SearchResponse> {
+  const needsSnapshot =
+    hasLocalFilters(params) || Boolean(params.sort && params.sort !== 'relevance');
+  if (params.mode !== 'full' || !needsSnapshot) return searchResults(params);
+
+  return paginateSnapshot('filtered-search', params, () =>
+    searchResults({ ...params, page: 1 }, true)
+  );
+}
+
+async function searchByPerson(params: SearchRequest): Promise<SearchResponse> {
+  return paginateSnapshot('person-search', params, () => buildPersonSnapshot(params));
+}
+
 export async function GET(req: NextRequest) {
   return withRouteGuard(
     {
@@ -436,7 +538,11 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: 'Query parameter is required' }, { status: 400 });
       }
 
-      const response = params.query ? await search(params) : await browse(params);
+      const response = params.personId
+        ? await searchByPerson(params)
+        : params.query
+          ? await search(params)
+          : await browse(params);
 
       return NextResponse.json(response, {
         headers: rateLimitHeaders(rateLimitResult, RATE_LIMIT_CONFIG.search.maxRequests),

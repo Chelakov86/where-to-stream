@@ -14,6 +14,7 @@ import {
   TmdbGenreList,
   TmdbDiscoverResponse,
   TmdbProviderListResponse,
+  TmdbPersonCombinedCreditsResponse,
 } from './tmdbTypes';
 import { getCache, setCache } from './cache';
 import { CACHE_TTL_SECONDS } from './config';
@@ -431,6 +432,28 @@ export async function discoverTv(params: DiscoverTvParams): Promise<TmdbDiscover
     include_adult: 'false',
   });
 
+  setCache(cacheKey, data, CACHE_TTL_SECONDS);
+  return data;
+}
+
+/**
+ * Get combined movie and TV cast credits for a person.
+ *
+ * @param personId - The TMDB person ID
+ * @returns Promise resolving to the person's combined credits
+ */
+export async function getPersonCombinedCredits(
+  personId: number
+): Promise<TmdbPersonCombinedCreditsResponse> {
+  const cacheKey = `person:combined_credits:${personId}`;
+  const cached = getCache<TmdbPersonCombinedCreditsResponse>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const data = await tmdbGet<TmdbPersonCombinedCreditsResponse>(
+    `/person/${personId}/combined_credits`
+  );
   setCache(cacheKey, data, CACHE_TTL_SECONDS);
   return data;
 }

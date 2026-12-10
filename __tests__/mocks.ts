@@ -44,7 +44,7 @@ export const mockMovie: TitleDetails = {
   voteCount: 30000,
   runtime: 139,
   language: 'en',
-  cast: [{ name: 'Edward Norton', character: 'Narrator' }],
+  cast: [{ id: 819, name: 'Edward Norton', character: 'Narrator' }],
   trailerUrl: 'https://www.youtube.com/watch?v=abc',
   detectedCountry: 'US',
   availability: {

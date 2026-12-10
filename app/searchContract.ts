@@ -39,6 +39,7 @@ export interface SearchParams {
   watchRegion?: string;
   minRating?: number;
   sort?: SortOption;
+  personId?: number;
 }
 
 /**
@@ -175,6 +176,17 @@ export function parseSearchRequest(searchParams: URLSearchParams): SearchRequest
   const sort = searchParams.get('sort') as SortOption | null;
   if (sort && SORT_OPTIONS.includes(sort)) {
     params.sort = sort;
+  }
+
+  const personId = searchParams.get('personId');
+  if (personId) {
+    const trimmed = personId.trim();
+    if (/^\d+$/.test(trimmed)) {
+      const id = parseInt(trimmed, 10);
+      if (id > 0) {
+        params.personId = id;
+      }
+    }
   }
 
   return params;

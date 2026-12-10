@@ -24,11 +24,13 @@ describe('search contract', () => {
         providerIds: [8],
         yearFrom: undefined,
         minRating: 7.5,
+        personId: 819,
       });
 
       expect(qs).toContain('genreIds=28%2C18');
       expect(qs).toContain('providerIds=8');
       expect(qs).toContain('minRating=7.5');
+      expect(qs).toContain('personId=819');
       expect(qs).not.toContain('yearFrom');
     });
   });
@@ -65,13 +67,21 @@ describe('search contract', () => {
 
     it('normalizes invalid values to defaults', () => {
       const parsed = parseSearchRequest(
-        new URLSearchParams('query=test&type=bogus&mode=weird&page=abc&yearFrom=-5')
+        new URLSearchParams('query=test&type=bogus&mode=weird&page=abc&yearFrom=-5&personId=12abc')
       );
 
       expect(parsed.type).toBe('all');
       expect(parsed.mode).toBe('full');
       expect(parsed.page).toBe(1);
       expect(parsed.yearFrom).toBeUndefined();
+      expect(parsed.personId).toBeUndefined();
+    });
+
+    it('parses valid positive integer personId and ignores zero or negative values', () => {
+      expect(parseSearchRequest(new URLSearchParams('personId=1892')).personId).toBe(1892);
+      expect(parseSearchRequest(new URLSearchParams('personId=0')).personId).toBeUndefined();
+      expect(parseSearchRequest(new URLSearchParams('personId=-7')).personId).toBeUndefined();
+      expect(parseSearchRequest(new URLSearchParams('personId=abc')).personId).toBeUndefined();
     });
 
     it('round-trips a serialized request back to an identical object', () => {
@@ -85,6 +95,7 @@ describe('search contract', () => {
         providerIds: [8],
         watchRegion: 'US',
         minRating: 7.5,
+        personId: 819,
       };
 
       const qs = serializeSearchRequest(params, { page: 2, mode: 'full' });

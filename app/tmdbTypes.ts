@@ -51,6 +51,7 @@ export interface TmdbSpokenLanguage {
 }
 
 export interface TmdbCastMember {
+  id: number;
   name: string;
   character?: string;
   profile_path: string | null;
@@ -150,4 +151,18 @@ export interface TmdbDiscoverResponse {
   results: TmdbSearchResult[];
   total_pages: number;
   total_results: number;
+}
+
+export interface TmdbCombinedCreditCast extends TmdbSearchResult {
+  media_type: 'movie' | 'tv' | string;
+  original_title?: string;
+  original_name?: string;
+  character?: string;
+  credit_id?: string;
+  adult?: boolean;
+}
+
+export interface TmdbPersonCombinedCreditsResponse {
+  id: number;
+  cast: TmdbCombinedCreditCast[];
 }

@@ -21,6 +21,8 @@ export interface SearchPageState {
   sort?: SortOption;
   page: number;
   mine: boolean;
+  personId?: number;
+  personName?: string;
 }
 
 export const DEFAULT_SEARCH_PAGE_STATE: SearchPageState = Object.freeze({
@@ -39,7 +41,9 @@ interface ReadableParams {
 
 const positiveInt = (raw: string | null): number | undefined => {
   if (!raw) return undefined;
-  const value = parseInt(raw, 10);
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  const value = parseInt(trimmed, 10);
   return Number.isFinite(value) && value > 0 ? value : undefined;
 };
 
@@ -53,6 +57,9 @@ export function parseSearchPageState(params: ReadableParams | null): SearchPageS
   const type = params.get('type');
   const sort = params.get('sort') as SortOption | null;
   const rating = parseFloat(params.get('rating') ?? '');
+  const personId = positiveInt(params.get('person'));
+  const rawPersonName = params.get('personName')?.trim();
+  const personName = personId && rawPersonName ? rawPersonName : undefined;
 
   return {
     query: params.get('q')?.trim() ?? '',
@@ -68,6 +75,8 @@ export function parseSearchPageState(params: ReadableParams | null): SearchPageS
     sort: sort && SORT_OPTIONS.includes(sort) ? sort : undefined,
     page: positiveInt(params.get('page')) ?? 1,
     mine: params.get('mine') === '1',
+    ...(personId ? { personId } : {}),
+    ...(personName ? { personName } : {}),
   };
 }
 
@@ -81,6 +90,10 @@ export function parseSearchPageState(params: ReadableParams | null): SearchPageS
 export function serializeSearchPageState(state: SearchPageState, country?: string | null): string {
   const params = new URLSearchParams();
   if (state.query) params.set('q', state.query);
+  if (state.personId) {
+    params.set('person', String(state.personId));
+    if (state.personName) params.set('personName', state.personName);
+  }
   if (state.type !== 'all') params.set('type', state.type);
   if (state.genreIds.length > 0) params.set('genre', state.genreIds.join(','));
   if (state.yearFrom) params.set('from', String(state.yearFrom));
@@ -137,7 +150,60 @@ export function toSearchRequestParams(
   if (state.minRating > 0) params.minRating = state.minRating;
   if (state.language) params.language = state.language;
   if (state.mine && serviceIds.length > 0) params.providerIds = serviceIds;
+  if (state.personId) params.personId = state.personId;
   return params;
+}
+
+function parseSafeReturnUrl(value: string | null | undefined): URL | null {
+  if (!value || !/^\/(?:saved)?(?:\?|$)/.test(value) || /[\\\u0000-\u0020]/.test(value)) {
+    return null;
+  }
+  try {
+    decodeURIComponent(value); // Reject malformed percent encoding.
+    const url = new URL(value, 'https://search.internal');
+    if (
+      url.origin !== 'https://search.internal' ||
+      (url.pathname !== '/' && url.pathname !== '/saved') ||
+      url.hash
+    ) {
+      return null;
+    }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Link to the search page filtered to a cast member's filmography.
+ * Keeps the active country, carries over active search filters from a prior search
+ * `returnTo` (clearing `q` and `page`), and defaults `mine=1` when arriving without
+ * a prior search and the user has configured services.
+ */
+export function personSearchHref(
+  person: { id: number; name: string },
+  options: {
+    country: string;
+    returnTo?: string | null;
+    hasServices?: boolean;
+  }
+): string {
+  const priorUrl = parseSafeReturnUrl(options.returnTo);
+  const fromSearch = priorUrl !== null && priorUrl.pathname === '/';
+  const base = fromSearch
+    ? parseSearchPageState(priorUrl.searchParams)
+    : { ...DEFAULT_SEARCH_PAGE_STATE, mine: Boolean(options.hasServices) };
+  const name = person.name.trim();
+  const next: SearchPageState = {
+    ...base,
+    query: '',
+    page: 1,
+    sort: base.sort === 'relevance' ? undefined : base.sort,
+    personId: person.id,
+    personName: name || undefined,
+  };
+  const query = serializeSearchPageState(next, options.country);
+  return query ? `/?${query}` : '/';
 }
 
 /**
@@ -156,21 +222,8 @@ export function titleHref(
 
 /** Only root-relative search and saved-list locations may be used as return destinations. */
 export function safeSearchReturn(value: string | null | undefined): string {
-  if (!value || !/^\/(?:saved)?(?:\?|$)/.test(value) || /[\\\u0000-\u0020]/.test(value)) return '/';
-  try {
-    decodeURIComponent(value); // Reject malformed percent encoding.
-    const url = new URL(value, 'https://search.internal');
-    if (
-      url.origin !== 'https://search.internal' ||
-      (url.pathname !== '/' && url.pathname !== '/saved') ||
-      url.hash
-    ) {
-      return '/';
-    }
-    return `${url.pathname}${url.search}`;
-  } catch {
-    return '/';
-  }
+  const url = parseSafeReturnUrl(value);
+  return url ? `${url.pathname}${url.search}` : '/';
 }
 
 /** Return-link label matching a sanitized return destination. */

@@ -590,3 +590,104 @@ describe('SearchView Only my services empty state', () => {
     expect(screen.getByRole('button', { name: 'Reset filters' })).toBeInTheDocument();
   });
 });
+
+describe('SearchView person filter', () => {
+  beforeEach(() => {
+    clearApiResourceCache();
+    localStorage.clear();
+    localStorage.setItem('wts.country', '"DE"');
+    mockSearch = '';
+    replace.mockClear();
+    push.mockClear();
+  });
+
+  it('shows the Featuring chip, tailored heading, preserves person in returnTo, and dismisses cleanly', async () => {
+    localStorage.setItem('wts.services', '[8]');
+    mockSearch = 'person=1892&personName=Matt+Damon&mine=1&country=DE';
+    const fetchMock = mockFetch({
+      ok: true,
+      body: { page: 1, totalPages: 1, totalResults: 2, results },
+    });
+    render(<SearchView />);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Featuring Matt Damon on your services in Germany',
+      })
+    ).toBeInTheDocument();
+    const chip = screen.getByRole('button', { name: /Featuring Matt Damon/ });
+    expect(chip).toBeInTheDocument();
+
+    const params = searchUrl(fetchMock);
+    expect(params.get('personId')).toBe('1892');
+    expect(params.get('providerIds')).toBe('8');
+    expect(params.get('watchRegion')).toBe('DE');
+    expect(params.get('sort')).toBe('popularity');
+
+    const card = await screen.findByRole('link', { name: /Dune: Part Two/ });
+    const cardUrl = new URL(card.getAttribute('href')!, 'https://app.test');
+    expect(cardUrl.searchParams.get('returnTo')).toBe(
+      '/?person=1892&personName=Matt+Damon&mine=1&country=DE'
+    );
+
+    await userEvent.click(chip);
+    expect(replace).toHaveBeenCalledWith('/?mine=1&country=DE', { scroll: false });
+  });
+
+  it('uses a fallback label when personName is omitted from the URL', async () => {
+    mockSearch = 'person=1892&country=DE';
+    mockFetch({
+      ok: true,
+      body: { page: 1, totalPages: 1, totalResults: 2, results },
+    });
+    render(<SearchView />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Featuring selected actor' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Featuring selected actor/ })).toBeInTheDocument();
+  });
+
+  it('filters within the actor filmography when typing a query and clears person on Reset filters', async () => {
+    mockSearch = 'person=1892&personName=Matt+Damon&q=bourne&country=DE';
+    const fetchMock = mockFetch({
+      ok: true,
+      body: { page: 1, totalPages: 1, totalResults: 0, results: [] },
+    });
+    render(<SearchView />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'Results for “bourne” featuring Matt Damon' })
+    ).toBeInTheDocument();
+    const params = searchUrl(fetchMock);
+    expect(params.get('personId')).toBe('1892');
+    expect(params.get('query')).toBe('bourne');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(replace).toHaveBeenCalledWith('/?q=bourne&country=DE', { scroll: false });
+  });
+
+  it('keeps the actor filter in the URL while typing a new query in SearchBox', async () => {
+    mockSearch = 'person=1892&personName=Matt+Damon&country=DE';
+    mockFetch({ ok: true, body: { page: 1, totalPages: 1, totalResults: 2, results } });
+    const replaceState = jest.spyOn(window.history, 'replaceState');
+    try {
+      render(<SearchView />);
+      await screen.findByRole('link', { name: /Dune: Part Two/ });
+      await userEvent.type(
+        screen.getByRole('combobox', { name: 'Search movies and TV shows' }),
+        'bourne'
+      );
+      await waitFor(() =>
+        expect(replaceState).toHaveBeenLastCalledWith(
+          null,
+          '',
+          '/?q=bourne&person=1892&personName=Matt+Damon&country=DE'
+        )
+      );
+    } finally {
+      replaceState.mockRestore();
+      window.history.replaceState(null, '', '/');
+    }
+  });
+});

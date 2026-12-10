@@ -50,6 +50,7 @@ export interface CountryAvailability {
 export type AvailabilityByCountry = Record<string, CountryAvailability>;
 
 export interface CastMember {
+  id: number;
   name: string;
   character: string;
   profileUrl?: string;
