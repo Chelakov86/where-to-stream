@@ -37,15 +37,18 @@ describe('AvailabilityPanel', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Included in your services');
     const netflix = screen.getByRole('link', {
-      name: 'Netflix (one of your services) (view watch options on TMDB, opens in a new tab)',
+      name: 'Netflix (one of your services) (search on Netflix, opens in a new tab)',
     });
+    expect(netflix).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
     expect(netflix).toHaveClass('border-success/40', 'bg-success/10');
     expect(netflix.querySelector('svg.lucide-check')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('links every offer and the attribution footer to the active country watch options', async () => {
+  it('links mapped providers directly to services, falls back to TMDB for unmapped providers, and keeps footer attribution', async () => {
     const user = userEvent.setup();
     const watchLink = 'https://www.themoviedb.org/movie/550-fight-club/watch?locale=US';
+    const disneyPlus = { id: 337, name: 'Disney Plus' };
+    const indieStream = { id: 99999, name: 'Indie Stream' };
     const title = {
       ...mockMovie,
       availability: {
@@ -53,8 +56,9 @@ describe('AvailabilityPanel', () => {
         US: {
           ...mockMovie.availability.US,
           watchLink,
+          flatrate: [...mockMovie.availability.US.flatrate, disneyPlus],
           rent: mockMovie.availability.DE.rent,
-          buy: mockMovie.availability.DE.buy,
+          buy: [indieStream],
         },
       },
     };
@@ -64,12 +68,39 @@ describe('AvailabilityPanel', () => {
       expect(screen.getByRole('heading', { name: new RegExp(name) })).toBeInTheDocument();
     }
     const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(5);
-    const chips = items.map((item) =>
-      within(item).getByRole('link', { name: /view watch options on TMDB, opens in a new tab/ })
-    );
+    expect(items).toHaveLength(6);
+
+    const hulu = screen.getByRole('link', {
+      name: 'Hulu (search on Hulu, opens in a new tab)',
+    });
+    const netflix = screen.getByRole('link', {
+      name: 'Netflix (one of your services) (search on Netflix, opens in a new tab)',
+    });
+    const disney = screen.getByRole('link', {
+      name: 'Disney Plus (open Disney Plus, opens in a new tab)',
+    });
+    const tubi = screen.getByRole('link', {
+      name: 'Tubi (search on Tubi, opens in a new tab)',
+    });
+    const appleTv = screen.getByRole('link', {
+      name: 'Apple TV (search on Apple TV, opens in a new tab)',
+    });
+    const indie = screen.getByRole('link', {
+      name: 'Indie Stream (view watch options on TMDB, opens in a new tab)',
+    });
+
+    expect(hulu).toHaveAttribute('href', 'https://www.hulu.com/search?q=Fight%20Club');
+    expect(netflix).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+    expect(disney).toHaveAttribute('href', 'https://www.disneyplus.com/search');
+    expect(tubi).toHaveAttribute('href', 'https://tubitv.com/search/Fight%20Club');
+    expect(appleTv).toHaveAttribute('href', 'https://tv.apple.com/us/search?term=Fight%20Club');
+    expect(indie).toHaveAttribute('href', watchLink);
+
+    const chips = [hulu, netflix, disney, tubi, appleTv, indie];
     for (const chip of chips) {
       expect(chip).toHaveClass('min-h-11');
+      expect(chip).toHaveAttribute('target', '_blank');
+      expect(chip).toHaveAttribute('rel', 'noopener noreferrer');
       expect(chip.querySelector('svg.lucide-arrow-up-right')).toHaveAttribute(
         'aria-hidden',
         'true'
@@ -79,12 +110,11 @@ describe('AvailabilityPanel', () => {
     const action = within(attribution).getByRole('link', {
       name: 'View all options on TMDB (opens in a new tab)',
     });
-    expect(screen.getAllByRole('link')).toHaveLength(6);
-    for (const link of [...chips, action]) {
-      expect(link).toHaveAttribute('href', watchLink);
-      expect(link).toHaveAttribute('target', '_blank');
-      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-    }
+    expect(action).toHaveAttribute('href', watchLink);
+    expect(action).toHaveAttribute('target', '_blank');
+    expect(action).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getAllByRole('link')).toHaveLength(7);
+
     await user.tab();
     for (const chip of chips) {
       await user.tab();
@@ -94,26 +124,37 @@ describe('AvailabilityPanel', () => {
     expect(action).toHaveFocus();
   });
 
-  it('keeps provider information without inventing an action when the country has no URL', () => {
+  it('keeps mapped providers directly linked and renders unmapped providers without a link when watchLink is absent', () => {
+    const indieStream = { id: 99999, name: 'Indie Stream' };
     render(
       <AvailabilityPanel
         title={{
           ...mockMovie,
           availability: {
             ...mockMovie.availability,
-            US: { ...mockMovie.availability.US, watchLink: undefined },
+            US: {
+              ...mockMovie.availability.US,
+              watchLink: undefined,
+              flatrate: [mockMovie.availability.US.flatrate[1], indieStream],
+              free: [],
+            },
           },
         }}
         country="US"
         services={[8]}
       />
     );
-    expect(screen.getByText('Netflix')).toBeInTheDocument();
-    expect(screen.getByText('(one of your services)')).toBeInTheDocument();
-    for (const item of screen.getAllByRole('listitem')) {
-      expect(item.querySelector('a, [tabindex], svg.lucide-arrow-up-right')).toBeNull();
-    }
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    const netflix = screen.getByRole('link', {
+      name: 'Netflix (one of your services) (search on Netflix, opens in a new tab)',
+    });
+    expect(netflix).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+    expect(screen.getByText('Indie Stream')).toBeInTheDocument();
+    const indieItem = screen.getByText('Indie Stream').closest('li')!;
+    expect(indieItem.querySelector('a, [tabindex], svg.lucide-arrow-up-right')).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /View all options on TMDB/ })
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
   it('renders priority-based smart trigger copy counting only other countries', () => {

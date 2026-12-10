@@ -75,6 +75,7 @@ const CountriesView: React.FC<CountriesViewProps> = ({ type, id }) => {
 
             <CountryComparison
               className="mt-5"
+              titleName={title.title}
               availability={title.availability}
               country={country}
               services={services}

@@ -65,6 +65,7 @@ const CountryComparisonDialog: React.FC<CountryComparisonDialogProps> = ({
         </DialogHeader>
 
         <CountryComparison
+          titleName={title.title}
           availability={title.availability}
           country={country}
           services={services}

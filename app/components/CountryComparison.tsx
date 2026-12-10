@@ -11,6 +11,7 @@ import { AvailabilityByCountry, OfferKind } from '@/app/types';
 import { hasStreamingOffer, providersOnMyServices, rankCountries } from '@/app/utils/availability';
 import { getCountryNameWithArticle } from '@/app/utils/countries';
 import { pluralize } from '@/app/utils/format';
+import { providerLinkDescription, resolveProviderLink } from '@/app/utils/providerLinks';
 import { cn } from '@/app/utils/cn';
 
 const OFFER_ROWS: [string, OfferKind][] = [
@@ -21,6 +22,7 @@ const OFFER_ROWS: [string, OfferKind][] = [
 ];
 
 export interface CountryComparisonProps {
+  titleName: string;
   availability: AvailabilityByCountry;
   country: string;
   services: number[];
@@ -35,9 +37,11 @@ export interface CountryComparisonProps {
 
 /**
  * Shared country comparison UI: search input, "Stream / Free only" and "On my services"
- * filters, live filtered count, and ranked country cards with pinning and TMDB links.
+ * filters, live filtered count, and ranked country cards with pinning, direct provider
+ * links, and TMDB watch links.
  */
 const CountryComparison: React.FC<CountryComparisonProps> = ({
+  titleName,
   availability,
   country,
   services,
@@ -181,12 +185,46 @@ const CountryComparison: React.FC<CountryComparisonProps> = ({
                 <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                   {OFFER_ROWS.map(([label, kind]) =>
                     entry[kind].length > 0 ? (
-                      <div key={kind} className="flex gap-2">
-                        <dt className="w-24 shrink-0 text-xs uppercase tracking-wide text-muted-foreground">
+                      <div key={kind} className="flex items-start gap-2">
+                        <dt className="w-24 shrink-0 pt-1 text-xs uppercase tracking-wide text-muted-foreground">
                           {label}
                         </dt>
-                        <dd className="flex-1 text-foreground/90">
-                          {entry[kind].map((provider) => provider.name).join(', ')}
+                        <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-foreground/90">
+                          {entry[kind].map((provider) => {
+                            const target = resolveProviderLink(
+                              provider,
+                              titleName,
+                              code,
+                              entry.watchLink
+                            );
+                            const chipClass = cn(
+                              'inline-flex min-h-7 max-w-full items-center gap-1 rounded-md border border-border bg-secondary/40 px-2 py-1 text-xs text-foreground/90',
+                              target &&
+                                'transition-colors hover:border-primary/60 hover:bg-accent focus-visible:border-primary/60 focus-visible:bg-accent'
+                            );
+                            return target ? (
+                              <a
+                                key={provider.id}
+                                href={target.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={chipClass}
+                              >
+                                <span className="min-w-0 break-words">{provider.name}</span>
+                                <ArrowUpRight
+                                  className="size-3 shrink-0 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">
+                                  {providerLinkDescription(provider.name, target.kind)}
+                                </span>
+                              </a>
+                            ) : (
+                              <span key={provider.id} className={chipClass}>
+                                <span className="min-w-0 break-words">{provider.name}</span>
+                              </span>
+                            );
+                          })}
                         </dd>
                       </div>
                     ) : null

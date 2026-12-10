@@ -13,6 +13,7 @@ describe('CountryComparison', () => {
     const user = userEvent.setup();
     render(
       <CountryComparison
+        titleName={mockMovie.title}
         availability={mockMovie.availability}
         country="US"
         services={[8]}
@@ -72,6 +73,7 @@ describe('CountryComparison', () => {
     const onTogglePinned = jest.fn();
     render(
       <CountryComparison
+        titleName={mockMovie.title}
         availability={mockMovie.availability}
         country="US"
         services={[]}
@@ -88,5 +90,68 @@ describe('CountryComparison', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pin Germany' }));
     expect(onTogglePinned).toHaveBeenCalledWith('DE');
+  });
+
+  it('resolves clickable direct provider links per country with home, TMDB fallback, and unlinked fallback', () => {
+    const availability = {
+      US: {
+        ...mockMovie.availability.US,
+        flatrate: [
+          { id: 9, name: 'Amazon Prime Video' },
+          { id: 337, name: 'Disney Plus' },
+          { id: 99999, name: 'Local Indie' },
+        ],
+        free: [],
+      },
+      DE: {
+        ...mockMovie.availability.DE,
+        watchLink: undefined,
+        rent: [
+          { id: 2, name: 'Apple TV' },
+          { id: 99998, name: 'Unmapped DE' },
+        ],
+        buy: [],
+      },
+    };
+
+    render(
+      <CountryComparison
+        titleName={mockMovie.title}
+        availability={availability}
+        country="US"
+        services={[]}
+        pinned={['US']}
+        onTogglePinned={jest.fn()}
+      />
+    );
+
+    const usCard = within(screen.getByRole('heading', { name: 'United States' }).closest('li')!);
+    const usAmazon = usCard.getByRole('link', {
+      name: 'Amazon Prime Video (search on Amazon Prime Video, opens in a new tab)',
+    });
+    expect(usAmazon).toHaveAttribute(
+      'href',
+      'https://www.amazon.com/s?i=instant-video&k=Fight%20Club'
+    );
+    expect(usAmazon).toHaveAttribute('target', '_blank');
+    expect(usAmazon).toHaveAttribute('rel', 'noopener noreferrer');
+
+    const usDisney = usCard.getByRole('link', {
+      name: 'Disney Plus (open Disney Plus, opens in a new tab)',
+    });
+    expect(usDisney).toHaveAttribute('href', 'https://www.disneyplus.com/search');
+
+    const usIndie = usCard.getByRole('link', {
+      name: 'Local Indie (view watch options on TMDB, opens in a new tab)',
+    });
+    expect(usIndie).toHaveAttribute('href', 'https://example.com/watch/us');
+
+    const deCard = within(screen.getByRole('heading', { name: 'Germany' }).closest('li')!);
+    const deApple = deCard.getByRole('link', {
+      name: 'Apple TV (search on Apple TV, opens in a new tab)',
+    });
+    expect(deApple).toHaveAttribute('href', 'https://tv.apple.com/de/search?term=Fight%20Club');
+    expect(deCard.getByText('Unmapped DE').closest('a')).toBeNull();
+    expect(deCard.getByText('Watch options link unavailable for Germany.')).toBeInTheDocument();
   });
 });

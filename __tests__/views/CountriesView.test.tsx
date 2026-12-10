@@ -164,11 +164,30 @@ describe('CountriesView', () => {
     expect(JSON.parse(localStorage.getItem('wts.pinnedCountries') ?? '[]')).toContain('DE');
   });
 
-  it('links each country to its own TMDB watch options in a new tab', async () => {
+  it('links each country to direct providers and to its own TMDB watch options in a new tab', async () => {
     mockFetch({ ok: true, body: mockMovie });
     render(<CountriesView type="movie" id={550} />);
 
-    await screen.findByRole('heading', { name: 'United States' });
+    const usHeading = await screen.findByRole('heading', { name: 'United States' });
+    const usCard = within(usHeading.closest('li')!);
+    expect(
+      usCard.getByRole('link', { name: 'Netflix (search on Netflix, opens in a new tab)' })
+    ).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+    expect(
+      usCard.getByRole('link', { name: 'Tubi (search on Tubi, opens in a new tab)' })
+    ).toHaveAttribute('href', 'https://tubitv.com/search/Fight%20Club');
+
+    const deCard = within(screen.getByRole('heading', { name: 'Germany' }).closest('li')!);
+    const deAppleLinks = deCard.getAllByRole('link', {
+      name: 'Apple TV (search on Apple TV, opens in a new tab)',
+    });
+    expect(deAppleLinks).toHaveLength(2);
+    for (const appleLink of deAppleLinks) {
+      expect(appleLink).toHaveAttribute('href', 'https://tv.apple.com/de/search?term=Fight%20Club');
+      expect(appleLink).toHaveAttribute('target', '_blank');
+      expect(appleLink).toHaveAttribute('rel', 'noopener noreferrer');
+    }
+
     for (const [code, countryInProse] of [
       ['US', 'the United States'],
       ['DE', 'Germany'],
@@ -191,30 +210,46 @@ describe('CountriesView', () => {
     expect(localStorage.getItem('wts.country')).toBe('"US"');
   });
 
-  it('keeps offers and pinning available when a country has no watch link', async () => {
+  it('keeps mapped provider links and pinning available while leaving unmapped providers unlinked when a country has no watch link', async () => {
+    const unmappedProvider = { id: 99999, name: 'Indie Stream' };
     mockFetch({
       ok: true,
       body: {
         ...mockMovie,
         availability: {
           ...mockMovie.availability,
-          GB: { ...mockMovie.availability.GB, watchLink: undefined },
+          GB: {
+            ...mockMovie.availability.GB,
+            watchLink: undefined,
+            flatrate: [...mockMovie.availability.GB.flatrate, unmappedProvider],
+          },
           DE: { ...mockMovie.availability.DE, watchLink: undefined },
         },
       },
     });
     render(<CountriesView type="movie" id={550} />);
 
-    const heading = await screen.findByRole('heading', { name: 'Germany' });
-    const card = within(heading.closest('li')!);
-    expect(card.getByText('Watch options link unavailable for Germany.')).toBeInTheDocument();
+    const deHeading = await screen.findByRole('heading', { name: 'Germany' });
+    const deCard = within(deHeading.closest('li')!);
+    expect(deCard.getByText('Watch options link unavailable for Germany.')).toBeInTheDocument();
     expect(
-      screen.getByText('Watch options link unavailable for the United Kingdom.')
+      deCard.queryByRole('link', { name: /View watch options on TMDB/ })
+    ).not.toBeInTheDocument();
+    expect(
+      deCard.getAllByRole('link', { name: 'Apple TV (search on Apple TV, opens in a new tab)' })
+    ).toHaveLength(2);
+
+    const gbCard = within(screen.getByRole('heading', { name: 'United Kingdom' }).closest('li')!);
+    expect(
+      gbCard.getByText('Watch options link unavailable for the United Kingdom.')
     ).toBeInTheDocument();
-    expect(card.queryByRole('link')).not.toBeInTheDocument();
-    expect(card.getAllByText('Apple TV')).toHaveLength(2);
-    await userEvent.click(card.getByRole('button', { name: 'Pin Germany' }));
-    expect(card.getByRole('button', { name: 'Unpin Germany' })).toHaveAttribute(
+    expect(
+      gbCard.getByRole('link', { name: 'Netflix (search on Netflix, opens in a new tab)' })
+    ).toHaveAttribute('href', 'https://www.netflix.com/search?q=Fight%20Club');
+    expect(gbCard.getByText('Indie Stream').closest('a')).toBeNull();
+
+    await userEvent.click(deCard.getByRole('button', { name: 'Pin Germany' }));
+    expect(deCard.getByRole('button', { name: 'Unpin Germany' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
