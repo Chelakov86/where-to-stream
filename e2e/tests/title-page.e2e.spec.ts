@@ -334,7 +334,40 @@ test.describe('Country comparison', () => {
 
     await page.evaluate(() => localStorage.setItem('wts.services', '[8]'));
     await titlePage.gotoTitle('movie', 550, 'DE');
-    await expect(titlePage.compareButton).toHaveText('On your services in 2 others');
+    await expect(titlePage.compareButton).toHaveText('On your services in 2 other countries');
+
+    for (const viewport of [
+      { width: 320, height: 667 },
+      { width: 375, height: 667 },
+      { width: 768, height: 1024 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(viewport);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      const panelBox = (await titlePage.availability.boundingBox())!;
+      const buttonBox = (await titlePage.compareButton.boundingBox())!;
+      expect(buttonBox.x).toBeGreaterThanOrEqual(panelBox.x);
+      expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width);
+    }
+
+    await titlePage.compareButton.click();
+    const dialog = titlePage.comparisonDialog;
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel('Filter countries')).toHaveValue('');
+    await expect(dialog.getByRole('button', { name: 'Stream / Free only' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    await expect(dialog.getByRole('button', { name: 'On my services' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    await expect(dialog.locator('ul > li').getByRole('heading', { level: 3 })).toHaveCount(3);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 
     await titlePage.gotoTitle('movie', 550, 'US');
     await expect(titlePage.compareButton).toHaveText('On your services in 1 other country');

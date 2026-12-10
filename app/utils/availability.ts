@@ -81,7 +81,7 @@ export function summarizeOtherCountries(
       totalCountries,
       onMyServicesCount,
       streamableCount,
-      label: `On your services in ${pluralize(onMyServicesCount, 'other country', 'others')}`,
+      label: `On your services in ${pluralize(onMyServicesCount, 'other country', 'other countries')}`,
     };
   }
   if (streamableCount > 0) {

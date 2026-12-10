@@ -147,7 +147,7 @@ describe('summarizeOtherCountries', () => {
       totalCountries: 5,
       onMyServicesCount: 3,
       streamableCount: 3,
-      label: 'On your services in 3 others',
+      label: 'On your services in 3 other countries',
     });
 
     const single = summarizeOtherCountries(availability, 'US', [73]);
