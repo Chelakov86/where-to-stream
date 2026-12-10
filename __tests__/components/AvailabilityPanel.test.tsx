@@ -121,7 +121,7 @@ describe('AvailabilityPanel', () => {
       <AvailabilityPanel title={mockMovie} country="DE" services={[8]} />
     );
     expect(
-      screen.getByRole('button', { name: 'On your services in 2 others' })
+      screen.getByRole('button', { name: 'On your services in 2 other countries' })
     ).toBeInTheDocument();
 
     rerender(<AvailabilityPanel title={mockMovie} country="US" services={[8]} />);
@@ -163,6 +163,17 @@ describe('AvailabilityPanel', () => {
 
     const filterInput = within(dialog).getByPlaceholderText('Filter countries…');
     expect(filterInput).toHaveFocus();
+    expect(filterInput).toHaveValue('');
+    expect(within(dialog).getByRole('button', { name: 'Stream / Free only' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(within(dialog).getByRole('button', { name: 'On my services' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(within(dialog).queryByRole('status')).not.toBeInTheDocument();
+    expect(within(dialog).getAllByRole('heading', { level: 3 })).toHaveLength(3);
 
     const fullPageLink = within(dialog).getByRole('link', { name: 'Open full page' });
     expect(fullPageLink).toHaveAttribute(
