@@ -13,12 +13,14 @@ const DEBOUNCE_DELAY_MS = 300; // 300ms debounce delay
  * @param onError - Optional callback to handle errors
  * @returns Object containing autocomplete items, loading state, and handler functions
  */
-export function useAutocomplete(onError?: (message: string | null) => void) {
+export function useAutocomplete(onError?: (message: string | null) => void, personId?: number) {
   const [autocompleteSuggestions, setAutocompleteSuggestions] = useState<TMDBResult[]>([]);
   // Optimistic loading shown during the debounce window, before the fetch starts
   const [pendingLoad, setPendingLoad] = useState(false);
   const { run, cancel, isLoading: isFetching } = useFetchLifecycle(onError);
   const isLoading = pendingLoad || isFetching;
+  const personIdRef = useRef(personId);
+  personIdRef.current = personId;
 
   // Actual fetch function that will be debounced
   const fetchSuggestions = useCallback(
@@ -30,7 +32,10 @@ export function useAutocomplete(onError?: (message: string | null) => void) {
       }
 
       const status = await run(async (signal) => {
-        const queryString = serializeSearchRequest({ query }, { mode: 'autocomplete' });
+        const queryString = serializeSearchRequest(
+          { query, ...(personIdRef.current ? { personId: personIdRef.current } : {}) },
+          { mode: 'autocomplete' }
+        );
         const response = await fetch(`/api/search?${queryString}`, { signal });
 
         if (!response.ok) {

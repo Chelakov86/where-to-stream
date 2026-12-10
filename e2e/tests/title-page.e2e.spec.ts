@@ -30,11 +30,11 @@ test.describe('Title page', () => {
       ...sampleTitleDetails,
       cast: [
         sampleTitleDetails.cast[0],
-        { name: 'Brad Pitt', character: longRole },
-        { name: 'Helena Bonham Carter', character: 'Marla Singer' },
-        { name: 'Meat Loaf', character: 'Robert "Bob" Paulson' },
-        { name: 'Jared Leto', character: 'Angel Face' },
-        { name: 'Zach Grenier', character: 'Richard Chesler' },
+        { id: 287, name: 'Brad Pitt', character: longRole },
+        { id: 1283, name: 'Helena Bonham Carter', character: 'Marla Singer' },
+        { id: 7470, name: 'Meat Loaf', character: 'Robert "Bob" Paulson' },
+        { id: 7499, name: 'Jared Leto', character: 'Angel Face' },
+        { id: 7471, name: 'Zach Grenier', character: 'Richard Chesler' },
       ],
     });
 
@@ -70,7 +70,7 @@ test.describe('Title page', () => {
       );
       expect(overflow).toBeLessThanOrEqual(0);
 
-      const frameBox = (await cards.nth(0).locator('> div').boundingBox())!;
+      const frameBox = (await cards.nth(0).locator('a > div').boundingBox())!;
       expect(frameBox.width / frameBox.height).toBeCloseTo(0.75, 1);
 
       const secondCardBox = (await cards.nth(1).boundingBox())!;
@@ -209,6 +209,114 @@ test.describe('Title page', () => {
     await titlePage.backLink.click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Where can I stream it in the United States?'
+    );
+  });
+
+  test('browses a cast member filmography with carried-over filters, refines with search/filters, and dismisses the actor chip', async ({
+    homePage,
+    titlePage,
+    page,
+  }) => {
+    const searchRequests: URLSearchParams[] = [];
+    await page.route('**/api/search*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('mode') !== 'autocomplete') {
+        searchRequests.push(url.searchParams);
+      }
+      await route.fallback();
+    });
+
+    await page.addInitScript(() => localStorage.setItem('wts.services', '[8]'));
+    await page.goto('/?q=fight&type=movie&genre=18&mine=1&country=DE');
+    await homePage.waitForResults();
+
+    await homePage.openTitleCard('Fight Club');
+    await titlePage.waitForTitle();
+
+    const castLink = titlePage.castSection.getByRole('link', { name: /Edward Norton/ });
+    await expect(castLink).toBeVisible();
+    await castLink.focus();
+    await expect(castLink).toBeFocused();
+
+    searchRequests.length = 0;
+    await page.keyboard.press('Enter');
+
+    await page.waitForURL(
+      (url) => url.pathname === '/' && url.searchParams.get('person') === '819'
+    );
+    const landedUrl = new URL(page.url());
+    expect(landedUrl.searchParams.get('person')).toBe('819');
+    expect(landedUrl.searchParams.get('personName')).toBe('Edward Norton');
+    expect(landedUrl.searchParams.get('type')).toBe('movie');
+    expect(landedUrl.searchParams.get('genre')).toBe('18');
+    expect(landedUrl.searchParams.get('mine')).toBe('1');
+    expect(landedUrl.searchParams.get('country')).toBe('DE');
+    expect(landedUrl.searchParams.get('q')).toBeNull();
+    expect(landedUrl.searchParams.get('page')).toBeNull();
+
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+      'Featuring Edward Norton on your services in Germany'
+    );
+    const actorChip = page.getByRole('button', { name: /Featuring Edward Norton/ });
+    await expect(actorChip).toBeVisible();
+
+    await expect.poll(() => searchRequests.length).toBeGreaterThan(0);
+    const initialParams = searchRequests[searchRequests.length - 1];
+    expect(initialParams.get('personId')).toBe('819');
+    expect(initialParams.get('type')).toBe('movie');
+    expect(initialParams.get('genreIds')).toBe('18');
+    expect(initialParams.get('providerIds')).toBe('8');
+    expect(initialParams.get('watchRegion')).toBe('DE');
+
+    // Refine within the actor's filmography using search query and media type toggle
+    await homePage.search('Fight');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+      'Results for “Fight” featuring Edward Norton'
+    );
+    await expect.poll(() => searchRequests[searchRequests.length - 1]?.get('query')).toBe('Fight');
+    expect(searchRequests[searchRequests.length - 1].get('personId')).toBe('819');
+
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('type')).toBeNull();
+    expect(new URL(page.url()).searchParams.get('person')).toBe('819');
+
+    // Result cards carry the actor filter in returnTo
+    const firstResultHref = await homePage.titleCards.first().getAttribute('href');
+    const resultReturnTo = new URL(firstResultHref!, 'https://app.test').searchParams.get(
+      'returnTo'
+    );
+    expect(resultReturnTo).toContain('person=819');
+    expect(resultReturnTo).toContain('personName=Edward+Norton');
+
+    // Dismissing the actor chip cleanly returns to normal search state
+    await actorChip.click();
+    await expect(actorChip).toBeHidden();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText('Results for “Fight”');
+    const clearedUrl = new URL(page.url());
+    expect(clearedUrl.searchParams.get('person')).toBeNull();
+    expect(clearedUrl.searchParams.get('personName')).toBeNull();
+    await expect.poll(() => searchRequests[searchRequests.length - 1]?.get('personId')).toBeNull();
+  });
+
+  test('defaults Only my services on when clicking a cast card from a direct title visit with configured services', async ({
+    titlePage,
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('wts.services', '[8]'));
+    await titlePage.gotoTitle('movie', 550, 'DE');
+    await titlePage.waitForTitle();
+
+    await titlePage.castSection.getByRole('link', { name: /Brad Pitt/ }).click();
+    await page.waitForURL(
+      (url) => url.pathname === '/' && url.searchParams.get('person') === '287'
+    );
+
+    const landedUrl = new URL(page.url());
+    expect(landedUrl.searchParams.get('personName')).toBe('Brad Pitt');
+    expect(landedUrl.searchParams.get('mine')).toBe('1');
+    expect(landedUrl.searchParams.get('country')).toBe('DE');
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+      'Featuring Brad Pitt on your services in Germany'
     );
   });
 });

@@ -63,8 +63,8 @@ describe('GET /api/title/[type]/[id]', () => {
       runtime: 139,
       credits: {
         cast: [
-          { name: 'Edward Norton', character: 'Narrator', profile_path: '/norton.jpg' },
-          { name: 'Brad Pitt', character: 'Tyler Durden', profile_path: null },
+          { id: 819, name: 'Edward Norton', character: 'Narrator', profile_path: '/norton.jpg' },
+          { id: 287, name: 'Brad Pitt', character: 'Tyler Durden', profile_path: null },
         ],
       },
       videos: {
@@ -137,8 +137,13 @@ describe('GET /api/title/[type]/[id]', () => {
       runtime: 139,
       language: 'en',
       cast: [
-        { name: 'Edward Norton', character: 'Narrator', profileUrl: `${IMG}/w185/norton.jpg` },
-        { name: 'Brad Pitt', character: 'Tyler Durden' },
+        {
+          id: 819,
+          name: 'Edward Norton',
+          character: 'Narrator',
+          profileUrl: `${IMG}/w185/norton.jpg`,
+        },
+        { id: 287, name: 'Brad Pitt', character: 'Tyler Durden' },
       ],
       trailerUrl: 'https://www.youtube.com/watch?v=official',
       detectedCountry: 'US',

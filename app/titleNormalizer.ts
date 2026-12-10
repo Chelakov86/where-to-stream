@@ -112,7 +112,11 @@ export function normalizeTmdbMedia(
  */
 export function mapCast(extras: TmdbDetailExtras): CastMember[] {
   return (extras.credits?.cast ?? []).slice(0, CAST_LIMIT).map((member) => {
-    const cast: CastMember = { name: member.name, character: member.character ?? '' };
+    const cast: CastMember = {
+      id: member.id,
+      name: member.name,
+      character: member.character ?? '',
+    };
     const profileUrl = buildTmdbImageUrl(member.profile_path, 'w185');
     if (profileUrl) {
       cast.profileUrl = profileUrl;

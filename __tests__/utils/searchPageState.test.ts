@@ -3,6 +3,7 @@ import {
   activeFilterCount,
   effectiveSort,
   parseSearchPageState,
+  personSearchHref,
   returnLabel,
   serializeSearchPageState,
   titleHref,
@@ -38,12 +39,29 @@ describe('parseSearchPageState', () => {
   });
 
   it('ignores invalid values', () => {
-    expect(parse('type=anime&genre=x,-1,5&from=abc&rating=42&sort=random&page=0&mine=yes')).toEqual(
-      {
-        ...DEFAULT_SEARCH_PAGE_STATE,
-        genreIds: [5],
-      }
-    );
+    expect(
+      parse(
+        'type=anime&genre=x,-1,5&from=abc&rating=42&sort=random&page=0&mine=yes&person=0&personName=Ghost'
+      )
+    ).toEqual({
+      ...DEFAULT_SEARCH_PAGE_STATE,
+      genreIds: [5],
+    });
+  });
+
+  it('parses person and personName, dropping orphan personName when person is absent', () => {
+    expect(parse('person=1892&personName=%20Matt%20Damon%20')).toEqual({
+      ...DEFAULT_SEARCH_PAGE_STATE,
+      personId: 1892,
+      personName: 'Matt Damon',
+    });
+    expect(parse('person=1892')).toEqual({
+      ...DEFAULT_SEARCH_PAGE_STATE,
+      personId: 1892,
+    });
+    expect(parse('personName=Matt+Damon')).toEqual({
+      ...DEFAULT_SEARCH_PAGE_STATE,
+    });
   });
 });
 
@@ -54,11 +72,17 @@ describe('serializeSearchPageState', () => {
 
   it('round-trips through parse and keeps a country override', () => {
     const state = parse(
-      'q=dune&type=tv&genre=18&from=1990&rating=6&lang=en&sort=newest&page=2&mine=1'
+      'q=dune&person=1892&personName=Matt+Damon&type=tv&genre=18&from=1990&rating=6&lang=en&sort=newest&page=2&mine=1'
     );
     const serialized = serializeSearchPageState(state, 'GB');
     expect(new URLSearchParams(serialized).get('country')).toBe('GB');
     expect(parse(serialized)).toEqual(state);
+  });
+
+  it('omits personName when personId is unset', () => {
+    expect(serializeSearchPageState({ ...DEFAULT_SEARCH_PAGE_STATE, personName: 'Orphan' })).toBe(
+      ''
+    );
   });
 });
 
@@ -102,6 +126,101 @@ describe('toSearchRequestParams', () => {
     expect(toSearchRequestParams(parse('mine=1'), 'DE', [8]).providerIds).toEqual([8]);
     expect(toSearchRequestParams(parse('mine=1'), 'DE', [])).not.toHaveProperty('providerIds');
     expect(toSearchRequestParams(parse(''), 'DE', [8])).not.toHaveProperty('providerIds');
+  });
+
+  it('forwards personId when present', () => {
+    expect(toSearchRequestParams(parse('person=1892&personName=Matt+Damon'), 'DE', [])).toEqual({
+      query: '',
+      type: 'all',
+      watchRegion: 'DE',
+      sort: 'popularity',
+      personId: 1892,
+    });
+  });
+});
+
+describe('personSearchHref', () => {
+  it('carries over active filters from a prior search returnTo while clearing q and page and keeping active country', () => {
+    const href = personSearchHref(
+      { id: 1892, name: 'Matt Damon' },
+      {
+        country: 'DE',
+        returnTo:
+          '/?q=bourne&type=movie&genre=28,18&from=2000&to=2020&rating=7&lang=en&sort=rating&page=3&mine=1&country=US',
+        hasServices: true,
+      }
+    );
+    const params = new URLSearchParams(href.slice(2));
+    expect(href.startsWith('/?')).toBe(true);
+    expect(params.get('person')).toBe('1892');
+    expect(params.get('personName')).toBe('Matt Damon');
+    expect(params.get('q')).toBeNull();
+    expect(params.get('page')).toBeNull();
+    expect(params.get('type')).toBe('movie');
+    expect(params.get('genre')).toBe('28,18');
+    expect(params.get('from')).toBe('2000');
+    expect(params.get('to')).toBe('2020');
+    expect(params.get('rating')).toBe('7');
+    expect(params.get('lang')).toBe('en');
+    expect(params.get('sort')).toBe('rating');
+    expect(params.get('mine')).toBe('1');
+    expect(params.get('country')).toBe('DE');
+  });
+
+  it('preserves mine=false from a prior search even when services are configured and drops relevance sort', () => {
+    const href = personSearchHref(
+      { id: 819, name: 'Edward Norton' },
+      {
+        country: 'US',
+        returnTo: '/?q=fight&sort=relevance&country=US',
+        hasServices: true,
+      }
+    );
+    const params = new URLSearchParams(href.slice(2));
+    expect(params.get('person')).toBe('819');
+    expect(params.get('personName')).toBe('Edward Norton');
+    expect(params.get('mine')).toBeNull();
+    expect(params.get('sort')).toBeNull();
+    expect(params.get('q')).toBeNull();
+    expect(params.get('country')).toBe('US');
+  });
+
+  it('defaults mine=1 on direct visit or /saved when services are configured', () => {
+    const direct = new URLSearchParams(
+      personSearchHref(
+        { id: 1892, name: 'Matt Damon' },
+        { country: 'DE', returnTo: null, hasServices: true }
+      ).slice(2)
+    );
+    expect(direct.get('mine')).toBe('1');
+    expect(direct.get('country')).toBe('DE');
+
+    const fromSaved = new URLSearchParams(
+      personSearchHref(
+        { id: 1892, name: 'Matt Damon' },
+        { country: 'GB', returnTo: '/saved?country=US', hasServices: true }
+      ).slice(2)
+    );
+    expect(fromSaved.get('mine')).toBe('1');
+    expect(fromSaved.get('country')).toBe('GB');
+
+    const noServices = new URLSearchParams(
+      personSearchHref(
+        { id: 1892, name: 'Matt Damon' },
+        { country: 'DE', returnTo: null, hasServices: false }
+      ).slice(2)
+    );
+    expect(noServices.get('mine')).toBeNull();
+  });
+
+  it('treats unsafe returnTo as no prior search', () => {
+    const href = personSearchHref(
+      { id: 1892, name: 'Matt Damon' },
+      { country: 'US', returnTo: 'https://evil.test/?type=movie', hasServices: true }
+    );
+    const params = new URLSearchParams(href.slice(2));
+    expect(params.get('type')).toBeNull();
+    expect(params.get('mine')).toBe('1');
   });
 });
 

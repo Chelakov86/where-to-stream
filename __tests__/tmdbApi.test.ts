@@ -15,6 +15,7 @@ import {
   getWatchProviders,
   getMovieGenres,
   getTvGenres,
+  getPersonCombinedCredits,
 } from '@/app/tmdbApi';
 import { tmdbGet } from '@/app/tmdbClient';
 import {
@@ -24,6 +25,7 @@ import {
   TmdbTvDetails,
   TmdbWatchProvidersResponse,
   TmdbGenreList,
+  TmdbPersonCombinedCreditsResponse,
 } from '@/app/tmdbTypes';
 import * as cache from '@/app/cache';
 
@@ -614,6 +616,33 @@ describe('tmdbApi', () => {
     });
   });
 
+  describe('getPersonCombinedCredits', () => {
+    it('calls tmdbGet for /person/{id}/combined_credits', async () => {
+      const mockResponse: TmdbPersonCombinedCreditsResponse = {
+        id: 1892,
+        cast: [
+          {
+            id: 2501,
+            media_type: 'movie',
+            title: 'The Bourne Identity',
+            release_date: '2002-06-14',
+            poster_path: '/bourne.jpg',
+            vote_average: 7.5,
+            genre_ids: [28, 18],
+            popularity: 60,
+            character: 'Jason Bourne',
+          },
+        ],
+      };
+      mockTmdbGet.mockResolvedValueOnce(mockResponse);
+
+      const result = await getPersonCombinedCredits(1892);
+
+      expect(mockTmdbGet).toHaveBeenCalledWith('/person/1892/combined_credits');
+      expect(result).toEqual(mockResponse);
+    });
+  });
+
   describe('caching', () => {
     beforeEach(() => {
       // Reset mocks before each test in this block
@@ -898,6 +927,26 @@ describe('tmdbApi', () => {
         await discoverTv(providerParams);
         expect(mockTmdbGet).toHaveBeenCalledTimes(2);
         expect(mockSetCache).toHaveBeenCalledWith(expectedProviderKey, mockResponse, 43200);
+      });
+    });
+
+    describe('getPersonCombinedCredits', () => {
+      it('caches combined credits with CACHE_TTL_SECONDS and returns from cache on second call', async () => {
+        const mockResponse: TmdbPersonCombinedCreditsResponse = { id: 1892, cast: [] };
+        mockTmdbGet.mockResolvedValue(mockResponse);
+        mockGetCache.mockReturnValue(undefined);
+
+        await getPersonCombinedCredits(1892);
+        expect(mockTmdbGet).toHaveBeenCalledTimes(1);
+        expect(mockSetCache).toHaveBeenCalledWith(
+          'person:combined_credits:1892',
+          mockResponse,
+          43200
+        );
+
+        mockGetCache.mockReturnValue(mockResponse);
+        await getPersonCombinedCredits(1892);
+        expect(mockTmdbGet).toHaveBeenCalledTimes(1);
       });
     });
   });

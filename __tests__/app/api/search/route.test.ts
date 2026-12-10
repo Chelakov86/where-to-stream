@@ -8,7 +8,12 @@ import {
 import { GET } from '@/app/api/search/route';
 import * as tmdbApi from '@/app/tmdbApi';
 import { TmdbError } from '@/app/tmdbClient';
-import { TmdbSearchResponse, TmdbSearchResult, TmdbWatchProvidersResponse } from '@/app/tmdbTypes';
+import {
+  TmdbCombinedCreditCast,
+  TmdbSearchResponse,
+  TmdbSearchResult,
+  TmdbWatchProvidersResponse,
+} from '@/app/tmdbTypes';
 
 // Mock Next.js server components
 jest.mock('next/server', () => {
@@ -1210,6 +1215,262 @@ describe('GET /api/search', () => {
 
       expect(res.status).toBe(503);
       expect(data).toEqual({ error: 'Error fetching data from TMDB.' });
+    });
+  });
+
+  describe('Person filmography mode (personId)', () => {
+    const sampleCredits: TmdbCombinedCreditCast[] = [
+      {
+        id: 2501,
+        media_type: 'movie',
+        title: 'The Bourne Identity',
+        original_title: 'The Bourne Identity',
+        release_date: '2002-06-14',
+        poster_path: '/bourne.jpg',
+        vote_average: 7.5,
+        genre_ids: [28, 18, 53],
+        popularity: 60,
+        original_language: 'en',
+        character: 'Jason Bourne',
+      },
+      {
+        // Duplicate credit for same movie (second role) — should deduplicate
+        id: 2501,
+        media_type: 'movie',
+        title: 'The Bourne Identity',
+        original_title: 'The Bourne Identity',
+        release_date: '2002-06-14',
+        poster_path: '/bourne.jpg',
+        vote_average: 7.5,
+        genre_ids: [28, 18, 53],
+        popularity: 60,
+        original_language: 'en',
+        character: 'David Webb',
+      },
+      {
+        id: 489,
+        media_type: 'movie',
+        title: 'Good Will Hunting',
+        original_title: 'Good Will Hunting',
+        release_date: '1997-12-05',
+        poster_path: '/gwh.jpg',
+        vote_average: 8.2,
+        genre_ids: [18],
+        popularity: 80,
+        original_language: 'en',
+        character: 'Will Hunting',
+      },
+      {
+        // Non-English original title matching query substring
+        id: 777,
+        media_type: 'movie',
+        title: 'Stillwater',
+        original_title: 'Le Mystere Stillwater',
+        release_date: '2021-07-30',
+        poster_path: '/stillwater.jpg',
+        vote_average: 6.6,
+        genre_ids: [18, 80],
+        popularity: 35,
+        original_language: 'fr',
+        character: 'Bill Baker',
+      },
+      {
+        id: 2501,
+        // Same numeric ID as movie above, different media_type — must NOT collide
+        media_type: 'tv',
+        name: 'Scripted Mini-Series',
+        original_name: 'Scripted Mini-Series',
+        first_air_date: '2019-03-01',
+        poster_path: '/series.jpg',
+        vote_average: 8.0,
+        genre_ids: [18],
+        popularity: 45,
+        original_language: 'en',
+        character: 'Selfish Detective',
+      },
+      {
+        // Talk show genre (10767) — must be excluded
+        id: 9001,
+        media_type: 'tv',
+        name: 'Late Night Talk',
+        first_air_date: '2015-01-01',
+        poster_path: null,
+        vote_average: 6.0,
+        genre_ids: [10767, 35],
+        popularity: 99,
+        original_language: 'en',
+        character: 'Guest',
+      },
+      {
+        // News genre (10763) — must be excluded
+        id: 9002,
+        media_type: 'tv',
+        name: 'Evening News',
+        first_air_date: '2018-01-01',
+        poster_path: null,
+        vote_average: 5.5,
+        genre_ids: [10763],
+        popularity: 95,
+        original_language: 'en',
+        character: 'Interviewee',
+      },
+      {
+        // "Self" appearance — must be excluded
+        id: 9003,
+        media_type: 'movie',
+        title: 'Behind the Scenes Doc',
+        release_date: '2020-05-01',
+        poster_path: null,
+        vote_average: 7.0,
+        genre_ids: [99],
+        popularity: 90,
+        original_language: 'en',
+        character: 'Self (archive footage)',
+      },
+      {
+        // "Himself" appearance — must be excluded
+        id: 9004,
+        media_type: 'tv',
+        name: 'Special Tribute',
+        first_air_date: '2021-01-01',
+        poster_path: null,
+        vote_average: 7.1,
+        genre_ids: [99],
+        popularity: 85,
+        original_language: 'en',
+        character: 'Himself - Guest',
+      },
+    ];
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      mockedTmdbApi.getPersonCombinedCredits.mockResolvedValue({
+        id: 1892,
+        cast: sampleCredits,
+      });
+    });
+
+    it('fetches combined credits, deduplicates by media_type:id, excludes Talk/News/Self, and defaults to popularity sort', async () => {
+      const res = await GET(createRequest({ personId: '1892', watchRegion: 'DE' }));
+      const data = await res.json();
+
+      expect(res.status).toBe(200);
+      expect(mockedTmdbApi.getPersonCombinedCredits).toHaveBeenCalledWith(1892);
+      expect(mockedTmdbApi.discoverMovies).not.toHaveBeenCalled();
+      expect(mockedTmdbApi.searchMovies).not.toHaveBeenCalled();
+      expect(data.totalResults).toBe(4);
+      expect(
+        data.results.map(
+          (r: { type: string; id: number; title: string }) => `${r.type}:${r.id}:${r.title}`
+        )
+      ).toEqual([
+        'movie:489:Good Will Hunting',
+        'movie:2501:The Bourne Identity',
+        'tv:2501:Scripted Mini-Series',
+        'movie:777:Stillwater',
+      ]);
+    });
+
+    it('filters by query substring on title or originalTitle, type, genreIds, year range, minRating, language, and sort', async () => {
+      const byOriginalTitle = await (
+        await GET(createRequest({ personId: '1892', query: 'mystere' }))
+      ).json();
+      expect(byOriginalTitle.results.map((r: { id: number }) => r.id)).toEqual([777]);
+
+      const filtered = await (
+        await GET(
+          createRequest({
+            personId: '1892',
+            type: 'movie',
+            genreIds: '18',
+            yearFrom: '1997',
+            yearTo: '2005',
+            minRating: '7.5',
+            language: 'en',
+            sort: 'oldest',
+          })
+        )
+      ).json();
+      expect(filtered.results.map((r: { id: number }) => r.id)).toEqual([489, 2501]);
+
+      const tvOnly = await (await GET(createRequest({ personId: '1892', type: 'tv' }))).json();
+      expect(tvOnly.results.map((r: { type: string; id: number }) => `${r.type}:${r.id}`)).toEqual([
+        'tv:2501',
+      ]);
+    });
+
+    it('filters by providerIds and watchRegion with bounded concurrency and caches the snapshot across pages', async () => {
+      const credits: TmdbCombinedCreditCast[] = Array.from({ length: 25 }, (_, i) => ({
+        id: 1000 + i,
+        media_type: 'movie',
+        title: `Film ${String(i + 1).padStart(2, '0')}`,
+        release_date: '2020-01-01',
+        poster_path: null,
+        vote_average: 7.5,
+        genre_ids: [18],
+        popularity: 100 - i,
+        original_language: 'en',
+        character: `Role ${i}`,
+      }));
+      mockedTmdbApi.getPersonCombinedCredits.mockResolvedValue({ id: 99, cast: credits });
+
+      let inFlight = 0;
+      let maxInFlight = 0;
+      mockedTmdbApi.getWatchProviders.mockImplementation(async (_type, id) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 1));
+        inFlight -= 1;
+        // 22 out of 25 titles available on provider 8 in DE
+        const hasProvider = id < 1022;
+        const response: TmdbWatchProvidersResponse = {
+          id,
+          results: hasProvider
+            ? {
+                DE: {
+                  flatrate: [
+                    {
+                      provider_id: 8,
+                      provider_name: 'Netflix',
+                      logo_path: '/n.jpg',
+                      display_priority: 1,
+                    },
+                  ],
+                },
+              }
+            : {},
+        };
+        return response;
+      });
+
+      const page1 = await (
+        await GET(createRequest({ personId: '99', providerIds: '8', watchRegion: 'DE', page: '1' }))
+      ).json();
+      expect(page1.page).toBe(1);
+      expect(page1.totalPages).toBe(2);
+      expect(page1.totalResults).toBe(22);
+      expect(page1.results).toHaveLength(20);
+      expect(maxInFlight).toBeLessThanOrEqual(FILTERED_SEARCH_CONCURRENCY);
+
+      const providerCallsAfterPage1 = mockedTmdbApi.getWatchProviders.mock.calls.length;
+
+      const page2 = await (
+        await GET(createRequest({ personId: '99', providerIds: '8', watchRegion: 'DE', page: '2' }))
+      ).json();
+      expect(page2.page).toBe(2);
+      expect(page2.totalPages).toBe(2);
+      expect(page2.totalResults).toBe(22);
+      expect(page2.results).toHaveLength(2);
+      // Snapshot cache serves page 2 without re-querying TMDB
+      expect(mockedTmdbApi.getWatchProviders.mock.calls.length).toBe(providerCallsAfterPage1);
+      expect(mockedTmdbApi.getPersonCombinedCredits).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns 404 when TMDB reports the person does not exist', async () => {
+      mockedTmdbApi.getPersonCombinedCredits.mockRejectedValueOnce(new TmdbError(404, 'Not Found'));
+
+      const res = await GET(createRequest({ personId: '99999999' }));
+      expect(res.status).toBe(404);
     });
   });
 });

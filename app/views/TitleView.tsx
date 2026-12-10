@@ -4,7 +4,7 @@ import React, { useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { returnLabel, safeSearchReturn } from '@/app/utils/searchPageState';
+import { personSearchHref, returnLabel, safeSearchReturn } from '@/app/utils/searchPageState';
 import { ArrowLeft, Bookmark, BookmarkCheck, ChevronDown, Play, Star, User } from 'lucide-react';
 import { Button } from '@/app/components/ui/button';
 import RequestError from '@/app/components/RequestError';
@@ -39,7 +39,8 @@ const ReturnLink: React.FC<{ href: string }> = ({ href }) => (
  */
 const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
   const params = useSearchParams();
-  const returnTo = safeSearchReturn(params?.get('returnTo'));
+  const rawReturnTo = params?.get('returnTo');
+  const returnTo = safeSearchReturn(rawReturnTo);
   const { country } = useActiveCountry();
   const { services } = useMyServices();
   const { isSaved, toggleSaved } = useSavedTitles();
@@ -228,7 +229,7 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
             title={title}
             country={country}
             services={services}
-            returnTo={params?.get('returnTo') ? returnTo : undefined}
+            returnTo={rawReturnTo ? returnTo : undefined}
           />
 
           {title.cast.length > 0 && (
@@ -238,30 +239,40 @@ const TitleView: React.FC<TitleViewProps> = ({ type, id }) => {
               </h2>
               <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                 {title.cast.map((member) => (
-                  <li
-                    key={`${member.name}-${member.character}`}
-                    className="min-w-0 rounded-lg border border-border bg-card p-2 shadow-sm"
-                  >
-                    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-muted">
-                      {member.profileUrl ? (
-                        <Image
-                          src={member.profileUrl}
-                          alt=""
-                          fill
-                          sizes="10rem"
-                          className="object-cover object-top"
-                        />
-                      ) : (
-                        <div
-                          aria-hidden="true"
-                          className="flex h-full w-full items-center justify-center text-muted-foreground/60"
-                        >
-                          <User className="size-10 stroke-[1.5]" aria-hidden="true" />
-                        </div>
-                      )}
-                    </div>
-                    <p className="mt-2 truncate text-sm font-medium">{member.name}</p>
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{member.character}</p>
+                  <li key={`${member.id}-${member.character}`} className="min-w-0">
+                    <Link
+                      href={personSearchHref(member, {
+                        country,
+                        returnTo: rawReturnTo,
+                        hasServices: services.length > 0,
+                      })}
+                      className="group block h-full rounded-lg border border-border bg-card p-2 shadow-sm transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    >
+                      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-muted">
+                        {member.profileUrl ? (
+                          <Image
+                            src={member.profileUrl}
+                            alt=""
+                            fill
+                            sizes="10rem"
+                            className="object-cover object-top transition-transform duration-300 sm:group-hover:scale-[1.03]"
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="flex h-full w-full items-center justify-center text-muted-foreground/60"
+                          >
+                            <User className="size-10 stroke-[1.5]" aria-hidden="true" />
+                          </div>
+                        )}
+                      </div>
+                      <p className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-primary">
+                        {member.name}
+                      </p>
+                      <p className="line-clamp-2 text-xs text-muted-foreground">
+                        {member.character}
+                      </p>
+                    </Link>
                   </li>
                 ))}
               </ul>
